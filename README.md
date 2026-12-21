@@ -1,10 +1,10 @@
 # Flightwall
 
-macOS masaüstünde yakındaki uçakları gösteren bir menü çubuğu uygulaması. Uçaklar kuzey yukarı bakacak şekilde gerçek konumlarına yerleştirilir. Küçük Lucide uçakları uçuş yönüne döner. Öndeki noktalar hareket yönünü, arkadaki iz son ölçülen konumları gösterir.
+A macOS menu bar app that shows nearby aircraft on your desktop. Aircraft sit at their real positions with north up. Small Lucide planes turn to their heading, the dots ahead show where they are going and the trail behind shows their last measured positions.
 
-## İlk çalıştırma
+## First run
 
-Uygulama macOS 14 ve üstünde çalışır. Derlemek için Xcode 26 veya üstü gerekir. macOS 26 ve üstünde kontrol paneli ve uçuş ayrıntı kartı sistemin Liquid Glass görünümünü kullanır. Bu klasörde:
+Flightwall runs on macOS 14 or later. Building it needs Xcode 26 or later. On macOS 26 and later the control panel and the flight detail card use the system's Liquid Glass look. In this folder:
 
 ```sh
 ./scripts/download-airline-logos.py   # airline logos from Wikimedia Commons (optional)
@@ -13,51 +13,51 @@ Uygulama macOS 14 ve üstünde çalışır. Derlemek için Xcode 26 veya üstü 
 open .build/Flightwall.app
 ```
 
-Logolar ve kuyruk rozetleri depoda yoktur, çünkü markalar sahiplerine aittir. İki betik onları yerel olarak indirir. Çalıştırmazsan uygulama yine açılır, havayolları rozetsiz gösterilir.
+Logos and tail badges are not in the repository, because the brands belong to their owners. The two scripts download them locally. If you skip them the app still works and airlines are shown without badges.
 
-Uçaklar pencerelerin altında görünür. İlk açılışta **Konumumu Al** ile bir defalık konum iste veya enlem ve boylamı elle gir, ardından **Canlı Uçuşları Başlat**’ı seç. Başlangıç yarıçapı 25 NM, en fazla 250 NM. Menü çubuğundaki uçak simgesinden katmanı, izi, yenilemeyi ve çıkışı kontrol edebilirsin. Bir uçağa veya etiketine yaklaşık yarım saniye basılı tuttuğunda ayrıntı kartı açılır.
+On first launch a short setup wizard asks for your location (search a place by name, type latitude and longitude, or use your Mac's location once), the radius (25 NM to start, up to 250 NM) and a few optional permissions. Nothing is saved and nothing runs until you press **Finish**. After that, aircraft appear below your windows. The plane icon in the menu bar controls the layer, the trail, refreshing, choosing another place and quitting. Press and hold an aircraft or its label for about half a second to open its detail card.
 
-Katman şu anda ana ekranda çalışır. Ekranın ortası seçili konumdur; yarıçap ekranın kısa kenarına sığacak şekilde ölçeklenir, böylece uçaklar ekran dışında kalmaz. Yeni ölçümler arasındaki hareket, önceki ölçümden yeni ölçüme canlandırıldığı için kısa bir gecikmeyle görünür. Ekran uyuduğunda veya katman kapatıldığında veri toplama durur.
+The layer runs on the main display. The centre of the screen is the chosen location, and the radius is scaled to the short side of the screen so aircraft stay on screen. Movement between measurements is animated from the previous position to the new one, so it shows with a short delay. Data collection stops while the display sleeps or the layer is off.
 
-Ayrıntı kartı basılı tuttuğun uçağı takip eder. Hız ve irtifa yeni ölçüm geldiğinde değişir. Mesafe, ekranda canlandırılan konuma göre güncellenir. Burun yönü varsa `Heading` satırında `T` gerçek kuzeyi, `M` manyetik kuzeyi gösterir. Burun yönü bulunmadığında yerdeki hareket yönü `Track` olarak gösterilir. Kartta eşleşen logo veya kısa havayolu kodu yer alır. Uçak konturu, öndeki noktalar ve arkadaki iz aynı logo rengini kullanır.
+The detail card follows the aircraft you hold. Speed and altitude change when a new measurement arrives; distance follows the animated position. When the heading is known, `T` on the `Heading` line means true north and `M` magnetic north. Without a heading the ground track is shown as `Track`. The card shows the matching logo or the short airline code. The plane outline, the dots ahead and the trail use the same logo colour.
 
-## Özellikler
+## Features
 
-Her özellik **Ayarlar** penceresinden açılıp kapatılır. Ayarlar penceresinde görünüm değişiklikleri canlı önizlenir.
+Every feature can be turned on or off in **Settings**, and appearance changes are previewed live there.
 
-- **Masaüstü:** radar halkaları, havalimanları ve pistler (OurAirports, kamu malı veri; varsayılan kapalı), iz, Apple Maps zemini, uçak boyutu ve saydamlık, irtifaya göre renk, irtifa gölgesi, gece solukluğu, varış çizgisi, ekran paylaşımında gizleme.
-- **Ayrıntı kartı:** havayolu logosu ve kuyruk rozeti, rota ve havalimanı adları, uçuş evresi, tahmini varış, Mach, IAS, hedef irtifa, rüzgâr, dış sıcaklık, squawk, askeri ve helikopter rozetleri, havayolunun ülkesinin bayrağı. Veri yoksa satır hiç gösterilmez. Kart satırlarının her biri Ayarlar > Kart’tan kapatılabilir.
-- **Bildirimler:** acil durum squawk kodları, izleme listesi (uçak tipi, havayolu, çağrı kodu, istersen “tepemden geçerken”), isteğe bağlı sesli duyuru.
-- **Menü çubuğu:** uçak sayısı ya da en yakın uçağın çağrı kodu, konum profilleri (ev, ofis), yakındaki uçaklar, bir uçağın kartını resim olarak kopyalama, son saati tekrar oynatma.
-- **Kısayollar:** katmanı aç/kapat ve en yakın uçağın kartını göster. Varsayılan olarak kapalıdır. Seçtiğin tuş birleşimi başka bir uygulamayla çakışırsa o uygulamanın kısayolu çalışmayabilir; Ayarlar > Bildirim’den başka bir birleşim seç.
-- **Eğlence:** uçak defteri (gördüğün tipler ve havayolları, yalnız bu Mac’te tutulur), günlük özet bildirimi.
+- **Location:** search places by name (Apple Maps), type coordinates, use your Mac's location once, or turn on live location so the area follows you. Named location profiles (home, office) switch with one click from the menu bar.
+- **Desktop:** radar rings, airports and runways (OurAirports, public domain; off by default), trail, satellite map backdrop, aircraft size and opacity, colour by altitude, altitude shadow, night dimming, arrival line, hide while screen sharing.
+- **Detail card:** airline logo and tail badge, route and airport names, flight phase, estimated arrival, Mach, IAS, target altitude, wind, outside temperature, squawk, military and helicopter badges, the flag of the airline's country. A row is not shown when its data is missing. Each row can be turned off in Settings > Card.
+- **Notifications:** emergency squawk codes, a watchlist (aircraft type, airline, callsign prefix, optionally "passing overhead"), optional spoken announcements.
+- **Menu bar:** aircraft count or the nearest aircraft's callsign, place search and profiles, nearby aircraft, copy an aircraft's card as an image, replay the last hour.
+- **Shortcuts:** toggle the layer and show the nearest aircraft's card. Off by default. If the key combination you pick clashes with another app, that app's shortcut may stop working; pick another combination in Settings.
+- **Extras:** a sightings diary (types and airlines you have seen, kept only on this Mac) and a daily summary notification.
 
-## Gizlilik
+## Privacy
 
-Konumun ve yarıçapın yalnızca seçtiğin uçuş verisi kaynağına gönderilir. Uçak defteri, izleme listesi ve profiller bu Mac’te kalır; hiçbir hesap, izleme ya da analiz yoktur.
+Your coordinates (rounded to about 110 m) and radius are sent only to the flight data source in use. Place searches go to Apple. The diary, watchlist and profiles stay on this Mac. There are no accounts, tracking or analytics.
 
-## Veri kaynakları
+## Data sources
 
-- [adsb.fi](https://adsb.fi/) yakındaki uçakların konumunu verir. Ayarlar > Genel’den [adsb.lol](https://www.adsb.lol/) (ODbL lisanslı açık veri) de seçilebilir; “Otomatik” modda adsb.fi hata verirse adsb.lol’a geçilir. İstekler seçtiğin koordinatları ve yarıçapı içerir. Normal aralık yaklaşık 15 saniyedir. Ayrıntı kartı açıkken yaklaşık 5 saniyede bir veri istenir. İstek sınırında belirtilen bekleme süresi uygulanır. [Kişisel kullanım şartları](https://github.com/adsbfi/opendata#terms)
-- [ADSBdb](https://www.adsbdb.com/), çağrı koduyla olağan rotayı, havalimanı adlarını ve havayolunun ülkesini aramak için kullanılır. Sonuçlar 12 saat önbellekte tutulur.
-- [OurAirports](https://ourairports.com/data/) büyük ve orta havalimanlarını ve pistlerini verir (kamu malı). Veri pakete gömülüdür; `scripts/build-airfields.py` ile yeniden üretilir.
-- [Lucide Plane](https://lucide.dev/icons/plane) uçak konturu olarak kullanılır. Lisans bildirimi [ThirdPartyNotices.txt](ThirdPartyNotices.txt) dosyasında ve uygulama paketinde bulunur.
+- [adsb.fi](https://adsb.fi/) provides nearby aircraft positions. [adsb.lol](https://www.adsb.lol/) (open data under ODbL) can be chosen in Settings; in "Automatic" mode Flightwall switches to adsb.lol when adsb.fi fails or rate-limits. Requests contain your coordinates and radius. The normal interval is about 15 seconds, about 5 seconds while a detail card is open, and rate-limit waits are respected. [Terms for personal use](https://github.com/adsbfi/opendata#terms)
+- [ADSBdb](https://www.adsbdb.com/) looks up the usual route, airport names and the airline's country by callsign. Results are cached for 12 hours.
+- [OurAirports](https://ourairports.com/data/) provides large and medium airports and their runways (public domain). The data is bundled and rebuilt with `scripts/build-airfields.py`.
+- [Lucide Plane](https://lucide.dev/icons/plane) is used as the aircraft outline. Its licence notice is in [ThirdPartyNotices.txt](ThirdPartyNotices.txt) and inside the app bundle.
+- [Planespotters](https://www.planespotters.net/) photos are requested only while a detail card is held. You enter the contact email Planespotters asks for (Settings > General). Leave it empty and no photos are requested; no email is built into the code.
+- Airline logos are loaded locally from the Wikimedia Commons images listed in [ThirdPartyNotices.txt](ThirdPartyNotices.txt).
 
-- [Planespotters](https://www.planespotters.net/) fotoğrafı yalnızca ayrıntı kartı basılı tutulurken istenir. Planespotters’ın istediği iletişim e-postasını sen girersin (Ayarlar > Genel). Boş bırakırsan fotoğraf istenmez, e-posta kodda yoktur.
-- Havayolu logoları, [ThirdPartyNotices.txt](ThirdPartyNotices.txt) dosyasında listelenen Wikimedia Commons görsellerinden yerel olarak yüklenir.
-
-## Testler
+## Tests
 
 ```sh
 swift test
 ```
 
-Uygulamayı kaldırmak için menüden **Çıkış** ile kapatıp `.app` paketini silebilirsin. Kaynak düzenlemek için `Package.swift` dosyasını Xcode’da açabilirsin.
+To uninstall, quit from the menu and delete the `.app` bundle. To edit the source, open `Package.swift` in Xcode.
 
-## Lisans
+## Licence
 
-Kaynak kod [MIT](LICENSE) lisanslıdır. Havayolu adları, logoları ve kuyruk görselleri sahiplerinin ticari markalarıdır ve bu lisansa dahil değildir. Uygulama kişisel kullanım içindir; [adsb.fi şartlarına](https://github.com/adsbfi/opendata#terms) uy.
+The source code is under the [MIT](LICENSE) licence. Airline names, logos and tail images are trademarks of their owners and are not covered by this licence. The app is for personal use; follow the [adsb.fi terms](https://github.com/adsbfi/opendata#terms).
 
 ## Language
 
-The interface follows the system language: English by default, Turkish when macOS is set to Turkish. English uses aviation abbreviations on the detail card (ALT, GS, V/S, HDG, TRK, SQK).
+The interface follows the system language: English by default, Turkish when macOS is set to Turkish. The detail card uses aviation abbreviations in English (ALT, GS, V/S, HDG, TRK, SQK).
