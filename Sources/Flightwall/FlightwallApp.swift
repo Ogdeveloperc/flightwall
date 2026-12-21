@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import IOKit.ps
 import ServiceManagement
+import Sparkle
 import SwiftUI
 
 @main
@@ -18,6 +19,9 @@ enum FlightwallApp {
 
 @MainActor
 final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+    /// Sparkle: checks the GitHub appcast once a day and asks before installing. Started only after setup.
+    private let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+    private var updaterStarted = false
     private enum Status {
         case waiting, loading, ready, rateLimited(Date), failure(String)
     }
@@ -94,6 +98,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         if defaults.data(forKey: "flightSettings") != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
         applyHotkeys()
         applyLiveLocation()
+        startUpdater()
         if let data = defaults.data(forKey: "flightSettings"),
            let saved = try? JSONDecoder().decode(FlightSettings.self, from: data), saved.isValid {
             settings = saved
@@ -207,6 +212,10 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             return menu
         }
         let app = submenu("Flightwall")
+        let check = NSMenuItem(title: L("Güncellemeleri denetle…"), action: #selector(checkForUpdates), keyEquivalent: "")
+        check.target = self
+        app.addItem(check)
+        app.addItem(.separator())
         add(L("Çıkış"), to: app, action: #selector(NSApplication.terminate(_:)), key: "q")
         let edit = submenu(L("Düzen"))
         add(L("Geri Al"), to: edit, action: Selector(("undo:")), key: "z")
@@ -294,6 +303,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         openFlight: { [weak self] id in self?.openFlight(id) },
         copyCard: { [weak self] id in self?.copyCard(id) },
         startReplay: { [weak self] in self?.startReplay() },
+        checkForUpdates: { [weak self] in self?.checkForUpdates() },
         quit: { [weak self] in self?.quit() }
     )
 
@@ -375,6 +385,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         emergencyAlerts = draft.emergencyAlerts
         defaults.set(emergencyAlerts, forKey: "emergencyAlerts")
         prefs.liveLocation = draft.liveLocation
+        startUpdater()
         if let chosen = draft.settings, chosen.isValid { save(chosen) }
         applyHotkeys()
         applyLiveLocation()
@@ -468,6 +479,19 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
 
     /// False until the setup guide is finished: nothing runs in the background before that.
     private var isSetUp: Bool { defaults.bool(forKey: "onboarded") }
+
+    private func startUpdater() {
+        guard isSetUp, !updaterStarted else { return }
+        updaterStarted = true
+        updater.startUpdater()
+    }
+
+    @objc private func checkForUpdates() {
+        controlPanel.close()
+        startUpdater()
+        NSApp.activate()
+        updater.checkForUpdates(nil)
+    }
 
     private func applyHotkeys() {
         guard isSetUp else { return }

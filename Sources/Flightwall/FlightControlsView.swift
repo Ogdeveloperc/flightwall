@@ -75,6 +75,7 @@ struct FlightActions {
     let openFlight: (String) -> Void
     let copyCard: (String) -> Void
     let startReplay: () -> Void
+    let checkForUpdates: () -> Void
     let quit: () -> Void
 }
 
@@ -189,6 +190,7 @@ struct FlightControlsView: View {
                     if state.snapshot.canReplay {
                         row(L("Son saati tekrar oynat"), symbol: "backward.end.circle", action: actions.startReplay)
                     }
+                    row(L("Güncellemeleri denetle…"), symbol: "arrow.down.circle", action: actions.checkForUpdates)
                     row(L("Ayarlar…"), symbol: "gearshape", action: actions.openSettings)
                         .keyboardShortcut(",", modifiers: .command)
                 }

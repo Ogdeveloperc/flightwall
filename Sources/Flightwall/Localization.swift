@@ -182,6 +182,7 @@ private let english: [String: String] = [
     "Harita arka planı kapalı.": "Map backdrop is off.",
     "Harita arka planı": "Map backdrop",
     "Canlı konum": "Live location",
+    "Güncellemeleri denetle…": "Check for Updates…",
     "Konum seç": "Choose location",
     "Yer ara…": "Search a place…",
     "Kapalı: konum sabit kalır, değiştirmek için elle seçersin.": "Off: the location stays fixed; pick a new one by hand.",
