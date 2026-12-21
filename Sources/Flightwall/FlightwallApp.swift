@@ -208,7 +208,14 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         setMinAltitude: { [weak self] value in self?.setMinAltitude(value) },
         setLaunchAtLogin: { [weak self] value in self?.setLaunchAtLogin(value) },
         setPhotoContact: { [weak self] value in self?.setPhotoContact(value) },
-        saveSettings: { [weak self] value in self?.save(value) },
+        saveSettings: { [weak self] value in
+            // Picking a different place by hand ends live tracking; otherwise it would pull the area straight back.
+            if let self, self.prefs.liveLocation, let current = self.settings {
+                let moved = value.center.offset(from: current.center)
+                if (moved.east * moved.east + moved.north * moved.north).squareRoot() > 1 { self.prefs.liveLocation = false }
+            }
+            self?.save(value)
+        },
         refresh: { [weak self] in self?.refresh() },
         openSettings: { [weak self] in self?.showSettings(wizard: false, afterClosingMenu: true) },
         runWizard: { [weak self] in self?.showSettings(wizard: true) },
