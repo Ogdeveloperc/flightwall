@@ -1,0 +1,57 @@
+import MapKit
+import Observation
+
+/// Looks a place up by name (city, address, airport) with Apple's map search. The text typed goes to Apple.
+@MainActor
+@Observable
+final class PlaceSearch {
+    struct Place: Identifiable, Equatable {
+        let id = UUID()
+        let name: String
+        let detail: String
+        let coordinates: Coordinates
+    }
+
+    var query = ""
+    private(set) var results: [Place] = []
+    private(set) var isSearching = false
+    private(set) var message: String?
+    private var task: Task<Void, Never>?
+
+    func search() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        task?.cancel()
+        results = []
+        message = nil
+        guard !text.isEmpty else { return }
+        isSearching = true
+        task = Task {
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = text
+            do {
+                let response = try await MKLocalSearch(request: request).start()
+                guard !Task.isCancelled else { return }
+                results = response.mapItems.prefix(5).compactMap { item in
+                    let point = item.placemark.coordinate
+                    let coordinates = Coordinates(latitude: point.latitude, longitude: point.longitude)
+                    guard coordinates.isValid else { return nil }
+                    let detail = [item.placemark.locality, item.placemark.administrativeArea, item.placemark.country]
+                        .compactMap { $0 }.joined(separator: ", ")
+                    return Place(name: item.name ?? text, detail: detail, coordinates: coordinates)
+                }
+                if results.isEmpty { message = L("Sonuç bulunamadı.") }
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = L("Arama yapılamadı. İnternet bağlantını kontrol et.")
+            }
+            isSearching = false
+        }
+    }
+
+    func clear() {
+        task?.cancel()
+        results = []
+        message = nil
+        isSearching = false
+    }
+}

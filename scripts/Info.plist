@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>Flightwall</string>
+    <key>CFBundleIconFile</key>
+    <string>Flightwall</string>
+    <key>CFBundleIdentifier</key>
+    <string>app.flightwall.Flightwall</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Flightwall</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>en</string><string>tr</string></array>
+    <key>NSLocationUsageDescription</key>
+    <string>Flightwall uses your location, only when you ask for it, to find nearby aircraft.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Flightwall uses your location, only when you ask for it, to find nearby aircraft.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
