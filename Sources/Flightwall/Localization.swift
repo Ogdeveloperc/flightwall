@@ -191,6 +191,8 @@ private let english: [String: String] = [
     "Harita arka planı kapalı.": "Map backdrop is off.",
     "Harita arka planı": "Map backdrop",
     "Canlı konum": "Live location",
+    "Konum seç": "Choose location",
+    "Yer ara…": "Search a place…",
     "Mac’inin konumunu izler; yer değiştirdikçe uçak alanı seninle taşınır. Konum yalnızca bu Mac’te kalır; macOS onay ister.": "Follows your Mac's position so the aircraft area moves with you. The position stays on this Mac; macOS asks for permission.",
     "Kapalı: konum sabit kalır, değiştirmek için elle seçersin.": "Off: the location stays fixed; pick a new one by hand.",
     "macOS bildirimlere izin vermedi. Acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.": "macOS has not allowed notifications. No emergency, watchlist, daily summary or new-type alerts will arrive.",

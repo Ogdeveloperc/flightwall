@@ -164,20 +164,24 @@ struct FlightControlsView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
                 }
-                if !state.snapshot.profiles.isEmpty {
-                    Menu {
-                        ForEach(state.snapshot.profiles) { profile in
-                            Button(profile.name) {
-                                actions.saveSettings(FlightSettings(center: profile.center, radius: profile.radius))
-                            }
-                        }
-                    } label: {
-                        Label(L("Konum profili"), systemImage: "mappin.and.ellipse")
+                Menu {
+                    if let name = currentPlaceName {
+                        Text(name)
+                        Divider()
                     }
-                    .menuStyle(.borderlessButton)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    ForEach(state.snapshot.profiles) { profile in
+                        Button(profile.name) {
+                            actions.saveSettings(FlightSettings(center: profile.center, radius: profile.radius))
+                        }
+                    }
+                    if !state.snapshot.profiles.isEmpty { Divider() }
+                    Button(L("Yer ara…"), systemImage: "magnifyingglass", action: actions.openSettings)
+                } label: {
+                    Label(L("Konum seç"), systemImage: "mappin.and.ellipse")
                 }
+                .menuStyle(.borderlessButton)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
                 if state.snapshot.canReplay {
                     row(L("Son saati tekrar oynat"), symbol: "backward.end.circle", action: actions.startReplay)
                 }
@@ -248,6 +252,15 @@ struct FlightControlsView: View {
             guard let coordinate else { return }
             actions.saveSettings(FlightSettings(center: coordinate, radius: state.snapshot.settings?.radius ?? radius))
         }
+    }
+
+    /// The name of the chosen place, only while it still belongs to the current centre.
+    private var currentPlaceName: String? {
+        guard let center = state.snapshot.settings?.center,
+              let name = UserDefaults.standard.string(forKey: "locationName"), !name.isEmpty,
+              UserDefaults.standard.string(forKey: "locationNameFor") == "\(center.latitude),\(center.longitude)"
+        else { return nil }
+        return name
     }
 
     private func row(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
