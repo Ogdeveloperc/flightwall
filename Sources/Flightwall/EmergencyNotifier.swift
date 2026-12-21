@@ -16,6 +16,12 @@ final class EmergencyNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in done?() }
     }
 
+    /// Asks for permission only when the user has not been asked yet.
+    func requestPermissionIfUndetermined() async {
+        guard let center else { return }
+        if await center.notificationSettings().authorizationStatus == .notDetermined { requestPermission() }
+    }
+
     /// True when macOS has refused notifications for this app (outside an app bundle: false).
     func isDenied() async -> Bool {
         guard let center else { return false }

@@ -92,6 +92,25 @@ struct DiaryTests {
         #expect(buffer.frame(atFraction: 1)?.time == buffer.frames.last?.time)
     }
 
+    @Test func replayKeepsOneFramePerHalfMinute() {
+        var buffer = ReplayBuffer()
+        let start = Date.now
+        for second in stride(from: 0, through: 3_600, by: 5) {
+            buffer.append([], at: start.addingTimeInterval(Double(second)))
+        }
+        #expect(buffer.frames.count <= 121)
+        #expect(buffer.frames.count > 100)
+    }
+
+    @Test func routeCacheOnlyKeepsRealAnswers() {
+        #expect(RouteLookup.cacheLifetime(status: 200, hasRoute: true) == 43_200)
+        #expect(RouteLookup.cacheLifetime(status: 200, hasRoute: false) == 1_800)
+        #expect(RouteLookup.cacheLifetime(status: 404, hasRoute: false) == 1_800)
+        #expect(RouteLookup.cacheLifetime(status: 429, hasRoute: false) == nil)
+        #expect(RouteLookup.cacheLifetime(status: 503, hasRoute: false) == nil)
+        #expect(RouteLookup.cacheLifetime(status: nil, hasRoute: false) == nil)
+    }
+
     @Test func airlineFlagComesFromTheAirlineCountry() {
         let atlas = RouteLookup.Route.Airline(name: "Atlas Air", iata: "5Y", icao: "GTI", country_iso: "US")
         let etihad = RouteLookup.Route.Airline(name: "Etihad", iata: "EY", icao: "ETD", country_iso: "AE")

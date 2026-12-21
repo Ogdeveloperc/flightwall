@@ -58,6 +58,9 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     private var settings: FlightSettings?
     private var settingsWindow: NSWindow?
     private var showingWizard = false
+    private var wizardDraft: WizardDraft?
+    private var sightingsDirty = false
+    private var sightingsSavedAt = Date.distantPast
     private var enabled = true
     private var showTrails = true
     private var allScreens = true
@@ -80,8 +83,12 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             self?.applyHotkeys()
             self?.syncControls()
             self?.applyLiveLocation()
+            self?.askForNotificationsIfNeeded()
         }
         liveLocation.onMove = { [weak self] here in self?.followLocation(here) }
+        liveLocation.onAuthorizationChange = { [weak self] in self?.syncControls() }
+        notifyState = NotifyState(prefs)
+        buildMainMenu()
         // An upgrade from a version without the wizard (location set, wizard never started) skips it.
         // A wizard that was started but not finished comes back until "Bitir" is pressed.
         if defaults.data(forKey: "flightSettings") != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
@@ -154,7 +161,70 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
 
     }
 
+    /// Which features send notifications; turning one on asks for the macOS permission.
+    private struct NotifyState: Equatable {
+        var watchRules = 0
+        var dailySummary = false
+        var sightingLog = false
+
+        init() {}
+        @MainActor init(_ prefs: AppPreferences) {
+            watchRules = prefs.watchRules.count
+            dailySummary = prefs.dailySummary
+            sightingLog = prefs.sightingLog
+        }
+
+        func turnedOn(since old: NotifyState) -> Bool {
+            watchRules > old.watchRules || (dailySummary && !old.dailySummary) || (sightingLog && !old.sightingLog)
+        }
+    }
+
+    private var notifyState = NotifyState()
+
+    private func askForNotificationsIfNeeded() {
+        let now = NotifyState(prefs)
+        defer { notifyState = now }
+        guard isSetUp, now.turnedOn(since: notifyState) else { return }
+        Task { @MainActor in
+            await notifier.requestPermissionIfUndetermined()
+            refreshNotifications()
+        }
+    }
+
+    /// Without a main menu ⌘V, ⌘C, ⌘A and ⌘W do nothing in the text fields and windows.
+    private func buildMainMenu() {
+        let main = NSMenu()
+        func add(_ title: String, to menu: NSMenu, action: Selector?, key: String, modifiers: NSEvent.ModifierFlags = .command) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            menu.addItem(item)
+        }
+        func submenu(_ title: String) -> NSMenu {
+            let item = NSMenuItem()
+            main.addItem(item)
+            let menu = NSMenu(title: title)
+            item.submenu = menu
+            return menu
+        }
+        let app = submenu("Flightwall")
+        add(L("Çıkış"), to: app, action: #selector(NSApplication.terminate(_:)), key: "q")
+        let edit = submenu(L("Düzen"))
+        add(L("Geri Al"), to: edit, action: Selector(("undo:")), key: "z")
+        add(L("Yinele"), to: edit, action: Selector(("redo:")), key: "z", modifiers: [.command, .shift])
+        edit.addItem(.separator())
+        add(L("Kes"), to: edit, action: #selector(NSText.cut(_:)), key: "x")
+        add(L("Kopyala"), to: edit, action: #selector(NSText.copy(_:)), key: "c")
+        add(L("Yapıştır"), to: edit, action: #selector(NSText.paste(_:)), key: "v")
+        add(L("Tümünü Seç"), to: edit, action: #selector(NSText.selectAll(_:)), key: "a")
+        let window = submenu(L("Pencere"))
+        add(L("Kapat"), to: window, action: #selector(NSWindow.performClose(_:)), key: "w")
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = window
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        if sightingsDirty { sightings.save() }
+        routes.flush()
         fetchTask?.cancel()
         tick?.invalidate()
         animation?.invalidate()
@@ -218,16 +288,8 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         },
         refresh: { [weak self] in self?.refresh() },
         openSettings: { [weak self] in self?.showSettings(wizard: false, afterClosingMenu: true) },
-        runWizard: { [weak self] in self?.showSettings(wizard: true) },
-        finishWizard: { [weak self] in
-            self?.defaults.set(true, forKey: "onboarded")
-            self?.defaults.set(false, forKey: "wizardPending")
-            self?.applyHotkeys()
-            self?.applyLiveLocation()
-            self?.refresh()
-            if self?.emergencyAlerts == true { self?.requestNotifications() }
-            self?.settingsWindow?.close()
-        },
+        runWizard: { [weak self] in self?.showSettings(wizard: true, afterClosingMenu: self?.controlPanel.isShown == true) },
+        finishWizard: { [weak self] in self?.finishWizard() },
         openSource: { [weak self] in self?.openSource() },
         openFlight: { [weak self] id in self?.openFlight(id) },
         copyCard: { [weak self] id in self?.copyCard(id) },
@@ -247,9 +309,27 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             DispatchQueue.main.async { [weak self] in self?.showSettings(wizard: wizard) }
             return
         }
+        // An open setup guide stays: "Ayarlar…" and a second "Kurulumu tamamla" bring it forward.
+        if showingWizard, let window = settingsWindow {
+            present(window)
+            return
+        }
         settingsWindow?.close()
+        let draft = WizardDraft()
+        if wizard {
+            draft.settings = settings
+            draft.placeName = defaults.string(forKey: "locationName") ?? ""
+            draft.placeNameFor = defaults.string(forKey: "locationNameFor") ?? ""
+            draft.launchAtLogin = SMAppService.mainApp.status == .enabled
+            draft.mapEnabled = mapEnabled
+            draft.hideFromSharing = hideFromSharing
+            draft.emergencyAlerts = emergencyAlerts
+            draft.photoContact = defaults.string(forKey: "photoContact") ?? ""
+            draft.liveLocation = prefs.liveLocation
+            wizardDraft = draft
+        }
         let host: NSHostingController<AnyView> = NSHostingController(rootView: wizard
-            ? AnyView(WizardView(state: controls, actions: actions, prefs: prefs).buttonStyle(.glass).windowBackdrop())
+            ? AnyView(WizardView(state: controls, actions: actions, draft: draft).buttonStyle(.glass).windowBackdrop())
             : AnyView(SettingsView(state: controls, actions: actions, prefs: prefs).buttonStyle(.glass).windowBackdrop()))
         let window = NSWindow(contentViewController: host)
         window.title = wizard ? L("Flightwall — Kurulum") : L("Flightwall — Ayarlar")
@@ -268,11 +348,41 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         showingWizard = wizard
         syncControls()
         NSApp.setActivationPolicy(.regular)
+        present(window)
+    }
+
+    private func present(_ window: NSWindow) {
+        NSApp.setActivationPolicy(.regular)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             window.orderFrontRegardless()
             NSApp.activate()
             window.makeKeyAndOrderFront(nil)
         }
+    }
+
+    /// Applies everything the setup guide collected. Until now nothing was saved, requested or registered.
+    private func finishWizard() {
+        guard let draft = wizardDraft else { return }
+        defaults.set(true, forKey: "onboarded")
+        defaults.set(false, forKey: "wizardPending")
+        defaults.set(draft.placeName, forKey: "locationName")
+        defaults.set(draft.placeNameFor, forKey: "locationNameFor")
+        defaults.set(draft.photoContact, forKey: "photoContact")
+        if draft.launchAtLogin != (SMAppService.mainApp.status == .enabled) { setLaunchAtLogin(draft.launchAtLogin) }
+        mapEnabled = draft.mapEnabled
+        defaults.set(mapEnabled, forKey: "mapEnabled")
+        setHideFromSharing(draft.hideFromSharing)
+        emergencyAlerts = draft.emergencyAlerts
+        defaults.set(emergencyAlerts, forKey: "emergencyAlerts")
+        prefs.liveLocation = draft.liveLocation
+        if let chosen = draft.settings, chosen.isValid { save(chosen) }
+        applyHotkeys()
+        applyLiveLocation()
+        refresh()
+        if emergencyAlerts { requestNotifications() }
+        wizardDraft = nil
+        syncControls()
+        settingsWindow?.close()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -283,14 +393,17 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         guard showingWizard, !defaults.bool(forKey: "onboarded") else { return true }
         let alert = NSAlert()
         alert.messageText = L("Kurulum bitmedi")
-        alert.informativeText = L("Şimdi kapatırsan ayarlar varsayılan kalır, izinler verilmez ve kurulum bir sonraki açılışta yeniden gelir. Konum seçilmediyse uçak görünmez.")
+        alert.informativeText = L("Şimdi kapatırsan seçtiklerin kaydedilmez ve kurulum bir sonraki açılışta yeniden gelir. Kurulum bitene kadar uçak görünmez.")
         alert.addButton(withTitle: L("Kuruluma devam et"))
         alert.addButton(withTitle: L("Yine de kapat"))
         return alert.runModal() == .alertSecondButtonReturn
     }
 
     func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === settingsWindow else { return }
         settingsWindow = nil
+        wizardDraft = nil
+        showingWizard = false
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -312,18 +425,22 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             minAltitude: minAltitude,
             launchAtLogin: SMAppService.mainApp.status == .enabled,
             nearby: nearbyRows(),
-            canRefresh: enabled && !screenSleeping && settings != nil
+            canRefresh: isSetUp && enabled && !screenSleeping && settings != nil
                 && fetchTask == nil && Date.now >= earliestRequest
         )
         snapshot.settings = settings
         snapshot.profiles = prefs.profiles
         snapshot.notificationsDenied = notificationsDenied
+        snapshot.locationDenied = liveLocation.isDenied
+        snapshot.isSetUp = isSetUp
+        snapshot.sourceName = usedSource.name
         snapshot.canReplay = prefs.replay && replayBuffer.frames.count > 3 && liveTracks == nil
         snapshot.photoContact = defaults.string(forKey: "photoContact") ?? ""
         if controls.snapshot != snapshot { controls.snapshot = snapshot }
     }
 
     private var statusTitle: String {
+        if !isSetUp { return L("Kurulum bitmedi") }
         if !enabled { return L("Masaüstü katmanı kapalı") }
         guard settings != nil else { return L("Konum seçilmedi") }
         switch status {
@@ -582,12 +699,18 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     private func save(_ settings: FlightSettings) {
         guard let data = try? JSONEncoder().encode(settings) else { return }
         defaults.set(data, forKey: "flightSettings")
-        defaults.set(true, forKey: "overlayEnabled")
-        let changed = self.settings != settings
+        let centerChanged = self.settings?.center != settings.center
         self.settings = settings
         updateMenuTitle()
-        if changed { clear() }
-        enabled = true
+        if centerChanged {
+            // A new centre makes the old tracks and the replay wrong. A radius change alone keeps them;
+            // aircraft outside the new radius drop out with the next fetch.
+            replayBuffer.clear()
+            replayTimer?.invalidate()
+            replayTimer = nil
+            liveTracks = nil
+            clear()
+        }
         refresh()
         syncControls()
     }
@@ -600,7 +723,8 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     private func openFlight(_ id: String) {
         controlPanel.close()
         let hex = id.trimmingCharacters(in: CharacterSet(charactersIn: "~"))
-        if let url = URL(string: "https://globe.adsb.fi/?icao=\(hex)") { NSWorkspace.shared.open(url) }
+        let address = usedSource == .adsbLol ? "https://adsb.lol/?icao=\(hex)" : "https://globe.adsb.fi/?icao=\(hex)"
+        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
     }
 
     /// The nearby row's card as a picture on the pasteboard. Planespotters credit is part of the card when a photo shows.
@@ -656,7 +780,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
 
     private func openSource() {
         controlPanel.close()
-        NSWorkspace.shared.open(URL(string: "https://adsb.fi/")!)
+        NSWorkspace.shared.open(URL(string: usedSource == .adsbLol ? "https://adsb.lol/" : "https://adsb.fi/")!)
     }
 
     private func quit() { NSApp.terminate(nil) }
@@ -670,7 +794,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         screenSleeping = false
         quickRetries = 3
         nextPoll = .now.addingTimeInterval(2)
-        refresh()
+        tickNow()
     }
 
     @objc private func screenChanged() { render(at: .now) }
@@ -707,6 +831,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
 
     private func fetch(_ settings: FlightSettings, at requestStarted: Date) {
         if lastSuccess == nil { status = .loading }
+        if prefs.dataSource != .auto { usedSource = prefs.dataSource }
         earliestRequest = requestStarted.addingTimeInterval(2)
         fetchTask = Task {
             do {
@@ -738,11 +863,11 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
                     earliestRequest = max(earliestRequest, until)
                     status = .rateLimited(earliestRequest)
                 } else if case ADSBClient.Failure.http(let code) = error {
-                    status = .failure(L("adsb.fi yanıtı: HTTP %d", code))
+                    status = .failure(L("%@ yanıtı: HTTP %d", usedSource.name, code))
                 } else if error is URLError {
-                    status = .failure(L("adsb.fi bağlantısı kurulamadı"))
+                    status = .failure(L("%@ bağlantısı kurulamadı", usedSource.name))
                 } else {
-                    status = .failure(L("adsb.fi verisi okunamadı"))
+                    status = .failure(L("%@ verisi okunamadı", usedSource.name))
                 }
                 nextPoll = earliestRequest
             }
@@ -780,6 +905,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         }
         if prefs.sightingLog {
             var found = false
+            let before = sightings
             // The very first poll only fills the diary, so a new install does not announce everything at once.
             let seeding = sightings.types.isEmpty
             for track in tracks.values {
@@ -793,7 +919,13 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
                 }
                 if !discoveries.isEmpty { found = true }
             }
-            if found { sightings.save() }
+            if sightings != before { sightingsDirty = true }
+            // New types are saved at once; the day's records at most every five minutes.
+            if found || (sightingsDirty && now.timeIntervalSince(sightingsSavedAt) >= 300) {
+                sightings.save()
+                sightingsDirty = false
+                sightingsSavedAt = now
+            }
         }
         if !prefs.watchRules.isEmpty {
             for track in visibleTracks.values {

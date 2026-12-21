@@ -31,6 +31,14 @@ final class PlanePhotoLookup {
     private var inFlight = false
     private var nextRequest = Date.distantPast
 
+    /// One session for all image loads; it keeps nothing on disk.
+    static let imageSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
     /// Planespotters asks every non-browser client for a descriptive User-Agent with a contact.
     static var userAgent: String? {
         guard let contact = UserDefaults.standard.string(forKey: "photoContact")?
@@ -113,12 +121,9 @@ struct PlanePhotoView: View {
 
     private func load() async {
         guard let agent = PlanePhotoLookup.userAgent else { return }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         var request = URLRequest(url: photo.thumbnail, timeoutInterval: 10)
         request.setValue(agent, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession(configuration: configuration).data(for: request),
+        guard let (data, response) = try? await PlanePhotoLookup.imageSession.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return }
         image = NSImage(data: data)
     }

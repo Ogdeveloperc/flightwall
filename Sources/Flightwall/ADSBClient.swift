@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct ADSBClient: Sendable {
     enum Failure: Error {
@@ -29,15 +30,22 @@ struct ADSBClient: Sendable {
         }
     }
 
+    private static let fiBlockedUntil = OSAllocatedUnfairLock(initialState: Date.distantPast)
+
     /// Tries the chosen feed; in automatic mode a failing adsb.fi hands over to adsb.lol.
     func nearby(_ settings: FlightSettings, source: Source) async throws -> (aircraft: [AircraftObservation], used: Source) {
         switch source {
         case .auto:
+            // adsb.fi said "too many requests": use adsb.lol until the ban time has passed.
+            if Self.fiBlockedUntil.withLock({ $0 }) > .now {
+                return (try await nearby(settings, from: .adsbLol), .adsbLol)
+            }
             do {
                 return (try await nearby(settings, from: .adsbFi), .adsbFi)
             } catch is CancellationError {
                 throw CancellationError()
             } catch let primary {
+                if case Failure.rateLimited(let until) = primary { Self.fiBlockedUntil.withLock { $0 = until } }
                 do { return (try await nearby(settings, from: .adsbLol), .adsbLol) } catch { throw primary }
             }
         default:

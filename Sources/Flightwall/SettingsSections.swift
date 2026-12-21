@@ -22,7 +22,7 @@ struct ProfileSection: View {
                         save(FlightSettings(center: profile.center, radius: profile.radius))
                     }
                     Button(role: .destructive) { prefs.profiles.removeAll { $0.id == profile.id } } label: { Image(systemName: "trash") }
-                        .accessibilityLabel(L("Sil"))
+                        .accessibilityLabel(L("Sil: %@", profile.name))
                 }
                 .buttonStyle(.borderless)
             }
@@ -60,7 +60,7 @@ struct WatchSection: View {
                     Spacer()
                     Button(role: .destructive) { prefs.watchRules.removeAll { $0.id == rule.id } } label: { Image(systemName: "trash") }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(L("Sil"))
+                        .accessibilityLabel(L("Sil: %@", rule.text))
                 }
             }
             HStack {

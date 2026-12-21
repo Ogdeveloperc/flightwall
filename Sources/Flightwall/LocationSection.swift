@@ -5,6 +5,8 @@ struct LocationSection: View {
     let current: FlightSettings?
     let save: (FlightSettings) -> Void
     var addProfile: ((String, Coordinates) -> Void)?
+    /// In the setup guide the place name goes here instead of the saved preferences.
+    var draft: WizardDraft?
 
     @State private var latitude = ""
     @State private var longitude = ""
@@ -17,6 +19,24 @@ struct LocationSection: View {
 
     private func key(_ c: Coordinates) -> String { "\(c.latitude),\(c.longitude)" }
 
+    /// The chosen place's name, only while it still belongs to the current centre.
+    private var shownName: String? {
+        guard let current else { return nil }
+        let name = draft?.placeName ?? locationName
+        let nameFor = draft?.placeNameFor ?? locationNameFor
+        return !name.isEmpty && nameFor == key(current.center) ? name : nil
+    }
+
+    private func remember(_ name: String, for key: String) {
+        if let draft {
+            draft.placeName = name
+            draft.placeNameFor = key
+        } else {
+            locationName = name
+            locationNameFor = key
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -24,6 +44,7 @@ struct LocationSection: View {
                 TextField(L("Yer ara (şehir, adres, havalimanı)"), text: $places.query)
                     .textFieldStyle(.plain)
                     .accessibilityLabel(L("Yer ara"))
+                    .onSubmit { if let first = places.results.first { choose(first) } }
                 if places.isSearching { ProgressView().controlSize(.mini) }
             }
             .glassField()
@@ -55,8 +76,8 @@ struct LocationSection: View {
             if let message = places.message {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
-            if !locationName.isEmpty, let current, key(current.center) == locationNameFor {
-                Label(L("Seçili yer: %@", locationName), systemImage: "mappin.circle.fill")
+            if let shownName {
+                Label(L("Seçili yer: %@", shownName), systemImage: "mappin.circle.fill")
                     .font(.callout)
             }
 
@@ -68,6 +89,12 @@ struct LocationSection: View {
             }
             .onSubmit { applyTyped() }
             .onChange(of: coordinateFocus) { _, focused in if !focused { applyTyped() } }
+            // Typed coordinates apply by themselves once both fields make a valid place and typing pauses.
+            .task(id: "\(latitude)|\(longitude)") {
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+                applyTyped()
+            }
             Stepper(L("Yarıçap: %d NM", radius), value: $radius, in: FlightSettings.radii, step: 5)
             Button(L("Konumumu Al"), systemImage: "location", action: location.request)
                 .disabled(location.isFinding)
@@ -80,21 +107,20 @@ struct LocationSection: View {
         }
         .onAppear(perform: load)
         .onChange(of: current) { _, _ in load() }
-        .onChange(of: radius) { _, _ in
+        .onChange(of: radius) { _, value in
             // A radius change applies at once when the location is already valid.
-            if current != nil { applyTyped(keepName: true) }
+            if let current, value != current.radius { save(FlightSettings(center: current.center, radius: value)) }
         }
         .onChange(of: location.coordinates) { _, coordinate in
             guard let coordinate else { return }
-            locationName = ""
+            remember("", for: "")
             set(coordinate)
-            apply()
+            applyTyped()
         }
     }
 
     private func choose(_ place: PlaceSearch.Place) {
-        locationName = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
-        locationNameFor = key(place.coordinates)
+        remember(place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)", for: key(place.coordinates))
         set(place.coordinates)
         places.clear()
         places.query = ""
@@ -108,22 +134,25 @@ struct LocationSection: View {
 
     private func load() {
         guard let current else { return }
-        latitude = String(current.center.latitude)
-        longitude = String(current.center.longitude)
+        set(current.center)
         radius = current.radius
     }
 
     /// Applies hand-typed coordinates; a changed position drops the remembered place name.
-    private func applyTyped(keepName: Bool = false) {
-        guard let draft, draft != current else { return }
-        save(draft)
+    private func applyTyped() {
+        guard let typed, differs(typed) else { return }
+        save(typed)
     }
 
-    private func apply() {
-        if let draft, draft != current { save(draft) }
+    /// Rounded text (5 decimals) is about a metre off, which is not a new place.
+    private func differs(_ settings: FlightSettings) -> Bool {
+        guard let current else { return true }
+        return settings.radius != current.radius
+            || abs(settings.center.latitude - current.center.latitude) > 1e-5
+            || abs(settings.center.longitude - current.center.longitude) > 1e-5
     }
 
-    private var draft: FlightSettings? {
+    private var typed: FlightSettings? {
         guard let latitude = decimal(latitude), let longitude = decimal(longitude) else { return nil }
         let settings = FlightSettings(center: Coordinates(latitude: latitude, longitude: longitude), radius: radius)
         return settings.isValid ? settings : nil

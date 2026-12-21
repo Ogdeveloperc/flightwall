@@ -25,9 +25,9 @@
     <key>CFBundleLocalizations</key>
     <array><string>en</string><string>tr</string></array>
     <key>NSLocationUsageDescription</key>
-    <string>Flightwall uses your location, only when you ask for it, to find nearby aircraft.</string>
+    <string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Flightwall uses your location, only when you ask for it, to find nearby aircraft.</string>
+    <string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

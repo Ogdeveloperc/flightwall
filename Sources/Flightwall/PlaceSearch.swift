@@ -21,9 +21,8 @@ final class PlaceSearch {
     func search() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         task?.cancel()
-        results = []
         message = nil
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else { results = []; return }
         isSearching = true
         task = Task {
             let request = MKLocalSearch.Request()
@@ -42,6 +41,7 @@ final class PlaceSearch {
                 if results.isEmpty { message = L("Sonuç bulunamadı.") }
             } catch {
                 guard !Task.isCancelled else { return }
+                results = []
                 message = L("Arama yapılamadı. İnternet bağlantını kontrol et.")
             }
             isSearching = false

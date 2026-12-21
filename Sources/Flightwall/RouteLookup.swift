@@ -107,19 +107,41 @@ final class RouteLookup {
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let http = response as? HTTPURLResponse
-                if http?.statusCode == 429 {
+                let status = http?.statusCode
+                if status == 429 {
                     nextRequest = ADSBClient.retryDate(http?.value(forHTTPHeaderField: "Retry-After"), now: .now)
+                    return
                 }
-                let route = http?.statusCode == 200
+                let route = status == 200
                     ? (try? JSONDecoder().decode(Envelope.self, from: data))?.response.flightroute
                     : nil
-                entries[callsign] = Entry(expiresAt: .now.addingTimeInterval(route == nil ? 1_800 : 43_200), route: route)
+                guard let lifetime = Self.cacheLifetime(status: status, hasRoute: route != nil) else {
+                    // A server error is not an answer about this callsign: ask again later.
+                    nextRequest = .now.addingTimeInterval(60)
+                    return
+                }
+                entries[callsign] = Entry(expiresAt: .now.addingTimeInterval(lifetime), route: route)
                 saveIfDue(at: .now)
                 onUpdate()
             } catch {
                 nextRequest = .now.addingTimeInterval(60)
             }
         }
+    }
+
+    /// How long an answer may be cached; nil when it should not be cached at all (429, 5xx, no response).
+    static func cacheLifetime(status: Int?, hasRoute: Bool) -> TimeInterval? {
+        switch status {
+        case 200: hasRoute ? 43_200 : 1_800
+        case 404: 1_800
+        default: nil
+        }
+    }
+
+    /// Writes the cache now, e.g. when the app quits.
+    func flush() {
+        savedAt = .now
+        if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: cacheKey) }
     }
 
     private func isEligible(_ callsign: String) -> Bool {

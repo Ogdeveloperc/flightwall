@@ -94,8 +94,11 @@ struct ReplayBuffer: Sendable {
 
     private(set) var frames: [Frame] = []
     var maxAge: TimeInterval = 3600
+    /// At most one frame per this many seconds, so an hour stays under 120 frames.
+    var minSpacing: TimeInterval = 30
 
     mutating func append(_ flights: [AircraftObservation], at time: Date) {
+        if let last = frames.last, time.timeIntervalSince(last.time) < minSpacing { return }
         frames.append(Frame(time: time, flights: flights))
         frames.removeAll { time.timeIntervalSince($0.time) > maxAge }
     }

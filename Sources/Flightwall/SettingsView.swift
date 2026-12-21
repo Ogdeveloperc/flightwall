@@ -1,5 +1,21 @@
 import ApplicationServices
+import Observation
 import SwiftUI
+
+/// What the setup guide has collected so far. Nothing here is applied until "Bitir"; closing the guide drops it.
+@MainActor
+@Observable
+final class WizardDraft {
+    var settings: FlightSettings?
+    var placeName = ""
+    var placeNameFor = ""
+    var launchAtLogin = false
+    var mapEnabled = false
+    var hideFromSharing = false
+    var emergencyAlerts = true
+    var photoContact = ""
+    var liveLocation = false
+}
 
 /// The settings window: one tab per topic.
 struct SettingsView: View {
@@ -11,13 +27,13 @@ struct SettingsView: View {
         TabView {
             Form {
                 Section {
-                    LocationSection(current: state.snapshot.settings, save: actions.saveSettings, addProfile: { name, center in
+                    LocationSection(current: state.snapshot.settings, save: { actions.saveSettings($0) }, addProfile: { name, center in
                         prefs.profiles.append(LocationProfile(name: name, center: center, radius: state.snapshot.settings?.radius ?? 25))
                     })
                 } footer: {
                     Text(L("Konum ve yarıçap yakındaki uçakları bulmak için seçtiğin veri kaynağına gönderilir. Yer araması yazdığın metni Apple Haritalar’a gönderir."))
                 }
-                ProfileSection(current: state.snapshot.settings, prefs: prefs, save: actions.saveSettings)
+                ProfileSection(current: state.snapshot.settings, prefs: prefs, save: { actions.saveSettings($0) })
             }
             .formStyle(.grouped)
             .tabItem { Label(L("Konum"), systemImage: "location") }
@@ -25,32 +41,32 @@ struct SettingsView: View {
             VStack(spacing: 0) {
             SettingsPreview(snapshot: state.snapshot, shadow: prefs.altitudeShadow)
             Form {
-                Toggle(L("Masaüstü katmanı"), isOn: Binding(get: { state.snapshot.overlayEnabled }, set: actions.setOverlayEnabled))
-                Toggle(L("Uçuş izi"), isOn: Binding(get: { state.snapshot.trailsVisible }, set: actions.setTrailsVisible))
+                Toggle(L("Masaüstü katmanı"), isOn: Binding(get: { state.snapshot.overlayEnabled }, set: { actions.setOverlayEnabled($0) }))
+                Toggle(L("Uçuş izi"), isOn: Binding(get: { state.snapshot.trailsVisible }, set: { actions.setTrailsVisible($0) }))
                 LabeledContent(L("Radar")) {
-                    Slider(value: Binding(get: { state.snapshot.radarOpacity }, set: actions.setRadarOpacity), in: 0...1)
+                    Slider(value: Binding(get: { state.snapshot.radarOpacity }, set: { actions.setRadarOpacity($0) }), in: 0...1)
                         .frame(width: 160)
                 }
                 LabeledContent(L("Uçaklar")) {
-                    Slider(value: Binding(get: { state.snapshot.planeOpacity }, set: actions.setPlaneOpacity), in: 0.2...1)
+                    Slider(value: Binding(get: { state.snapshot.planeOpacity }, set: { actions.setPlaneOpacity($0) }), in: 0.2...1)
                         .frame(width: 160)
                 }
                 LabeledContent(L("Uçak boyutu")) {
-                    Slider(value: Binding(get: { state.snapshot.markerScale }, set: actions.setMarkerScale), in: 0.7...1.8)
+                    Slider(value: Binding(get: { state.snapshot.markerScale }, set: { actions.setMarkerScale($0) }), in: 0.7...1.8)
                         .frame(width: 160)
                 }
                 LabeledContent(L("Detay kartı")) {
-                    Slider(value: Binding(get: { state.snapshot.cardOpacity }, set: actions.setCardOpacity), in: 0.3...1)
+                    Slider(value: Binding(get: { state.snapshot.cardOpacity }, set: { actions.setCardOpacity($0) }), in: 0.3...1)
                         .frame(width: 160)
                 }
-                Toggle(L("Harita"), isOn: Binding(get: { state.snapshot.mapEnabled }, set: actions.setMapEnabled))
+                Toggle(L("Harita"), isOn: Binding(get: { state.snapshot.mapEnabled }, set: { actions.setMapEnabled($0) }))
                 if state.snapshot.mapEnabled {
                     LabeledContent(L("Harita görünürlüğü")) {
-                        Slider(value: Binding(get: { state.snapshot.mapOpacity }, set: actions.setMapOpacity), in: 0.05...0.8)
+                        Slider(value: Binding(get: { state.snapshot.mapOpacity }, set: { actions.setMapOpacity($0) }), in: 0.05...0.8)
                             .frame(width: 160)
                     }
                 }
-                Picker(L("Etiket rengi"), selection: Binding(get: { state.snapshot.markerColor }, set: actions.setMarkerColor)) {
+                Picker(L("Etiket rengi"), selection: Binding(get: { state.snapshot.markerColor }, set: { actions.setMarkerColor($0) })) {
                     Text(L("Havayolu rengi")).tag("airline")
                     Text(L("Beyaz")).tag("white")
                     Text(L("Siyah")).tag("black")
@@ -66,12 +82,12 @@ struct SettingsView: View {
                 }
                 Toggle(L("Havalimanları ve pistler"), isOn: $prefs.airfields)
                 Toggle(L("Varış çizgisi"), isOn: $prefs.arrivalLine)
-                Picker(L("İrtifa"), selection: Binding(get: { state.snapshot.minAltitude }, set: actions.setMinAltitude)) {
+                Picker(L("İrtifa"), selection: Binding(get: { state.snapshot.minAltitude }, set: { actions.setMinAltitude($0) })) {
                     ForEach(FlightControlsState.altitudeChoices, id: \.self) { value in
                         Text(value == 0 ? L("Tümü") : L("%@ ft üstü", value.formatted())).tag(value)
                     }
                 }
-                Toggle(L("Tüm ekranlarda"), isOn: Binding(get: { state.snapshot.allScreens }, set: actions.setAllScreens))
+                Toggle(L("Tüm ekranlarda"), isOn: Binding(get: { state.snapshot.allScreens }, set: { actions.setAllScreens($0) }))
             }
             .formStyle(.grouped)
             }
@@ -104,9 +120,10 @@ struct SettingsView: View {
 
             Form {
                 if state.snapshot.notificationsDenied { NotificationsDeniedNote() }
-                Toggle(L("Acil durum bildirimi"), isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
-                Toggle(L("Ekran paylaşımında gizle"), isOn: Binding(get: { state.snapshot.hideFromSharing }, set: actions.setHideFromSharing))
+                Toggle(L("Acil durum bildirimi"), isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: { actions.setEmergencyAlerts($0) }))
+                Toggle(L("Ekran paylaşımında gizle"), isOn: Binding(get: { state.snapshot.hideFromSharing }, set: { actions.setHideFromSharing($0) }))
                 Toggle(L("Canlı konum"), isOn: $prefs.liveLocation)
+                if prefs.liveLocation && state.snapshot.locationDenied { LocationDeniedNote() }
                 WatchSection(prefs: prefs)
                 Section {
                     Toggle(L("Uçak defteri"), isOn: $prefs.sightingLog)
@@ -142,9 +159,9 @@ struct SettingsView: View {
             .tabItem { Label(L("Bildirim"), systemImage: "bell") }
 
             Form {
-                Toggle(L("Girişte aç"), isOn: Binding(get: { state.snapshot.launchAtLogin }, set: actions.setLaunchAtLogin))
+                Toggle(L("Girişte aç"), isOn: Binding(get: { state.snapshot.launchAtLogin }, set: { actions.setLaunchAtLogin($0) }))
                 Section {
-                    TextField(L("E-posta"), text: Binding(get: { state.snapshot.photoContact }, set: actions.setPhotoContact)).glassField()
+                    TextField(L("E-posta"), text: Binding(get: { state.snapshot.photoContact }, set: { actions.setPhotoContact($0) })).glassField()
                         .textContentType(.emailAddress)
                 } header: {
                     Text(L("Planespotters iletişim e-postası"))
@@ -160,7 +177,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(L("Konumun ve yarıçapın seçtiğin kaynağa gönderilir. Kaynaklar açık ADS-B verisi sunar; adsb.lol verisi ODbL lisanslıdır."))
                 }
-                Button(L("Kurulum sihirbazını yeniden çalıştır"), action: actions.runWizard)
+                Button(L("Kurulum sihirbazını yeniden çalıştır")) { actions.runWizard() }
             }
             .formStyle(.grouped)
             .tabItem { Label(L("Genel"), systemImage: "gearshape") }
@@ -173,14 +190,14 @@ struct SettingsView: View {
 struct WizardView: View {
     let state: FlightControlsState
     let actions: FlightActions
-    @Bindable var prefs: AppPreferences
+    @Bindable var draft: WizardDraft
     @State private var step: Int
     private let lastStep = 4
 
-    init(state: FlightControlsState, actions: FlightActions, prefs: AppPreferences, step: Int = 0) {
+    init(state: FlightControlsState, actions: FlightActions, draft: WizardDraft, step: Int = 0) {
         self.state = state
         self.actions = actions
-        self.prefs = prefs
+        self.draft = draft
         _step = State(initialValue: step)
     }
 
@@ -203,7 +220,7 @@ struct WizardView: View {
                     .frame(width: 80)
                     .accessibilityLabel(L("Adım %d / %d", step + 1, lastStep + 1))
                 Spacer()
-                if step > 0 && step < lastStep {
+                if step > 0 {
                     Button(L("Geri")) { step -= 1 }
                         .buttonStyle(.glass)
                 }
@@ -211,9 +228,9 @@ struct WizardView: View {
                     Button(step == 0 ? L("Başla") : L("Devam"), action: { step += 1 })
                         .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
-                        .disabled(step == 1 && state.snapshot.settings == nil)
+                        .disabled(step == 1 && draft.settings == nil)
                 } else {
-                    Button(L("Bitir"), action: actions.finishWizard)
+                    Button(L("Bitir")) { actions.finishWizard() }
                         .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                 }
@@ -235,6 +252,7 @@ struct WizardView: View {
             Image(systemName: "airplane")
                 .font(.system(size: 40))
                 .foregroundStyle(.tint)
+                .accessibilityHidden(true)
             heading(L("Flightwall’a hoş geldin"),
                     L("Bulunduğun yerin çevresindeki uçakları masaüstünde, gerçek konumlarında gösterir. Birkaç adımda kuralım."))
         }
@@ -243,13 +261,13 @@ struct WizardView: View {
     private var location: some View {
         VStack(alignment: .leading, spacing: 14) {
             heading(L("Neredesin?"), L("Konumunu al ya da enlem ve boylamı yaz. Yarıçap, ne kadar uzaktaki uçakların görüneceğini belirler."))
-            LocationSection(current: state.snapshot.settings, save: actions.saveSettings)
-            Text(L("Konum yalnızca “Konumumu Al”a bastığında bir kez alınır, bu Mac’te saklanır. Yakındaki uçakları bulmak için konum ve yarıçap adsb.fi’ye gönderilir."))
+            LocationSection(current: draft.settings, save: { draft.settings = $0 }, draft: draft)
+            Text(L("Konum yalnızca “Konumumu Al”a bastığında alınır ve bu Mac’te saklanır. Yakındaki uçakları bulmak için konum ve yarıçap seçtiğin veri kaynağına (adsb.fi, olmazsa adsb.lol) gönderilir."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if state.snapshot.settings != nil {
-                Label(L("Konum kaydedildi"), systemImage: "checkmark.circle.fill")
+            if draft.settings != nil {
+                Label(L("Konum seçildi"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .font(.callout)
             }
@@ -263,6 +281,7 @@ struct WizardView: View {
                 .font(.title3)
                 .foregroundStyle(.tint)
                 .frame(width: 26)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Toggle(title, isOn: isOn).fontWeight(.medium)
                 Text(detail)
@@ -282,25 +301,25 @@ struct WizardView: View {
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 16) {
             heading(L("İzinler"), L("Flightwall yalnızca aşağıdakileri ister. Hepsini sonra Ayarlar’dan değiştirebilirsin."))
-                .onAppear { if state.snapshot.emergencyAlerts { actions.requestNotifications() } }
             permission(L("Acil durum bildirimi"),
                        L("Yakındaki bir uçak acil durum kodu (7500, 7600, 7700) verirse macOS bildirimi gönderir. Bitir’e basınca macOS bunun için onay ister."),
-                       offNote: L("Kapalı: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."),
-                       icon: "bell", isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
+                       offNote: L("Kapalı: acil durum bildirimi gelmez."),
+                       icon: "bell", isOn: $draft.emergencyAlerts)
             if state.snapshot.notificationsDenied { NotificationsDeniedNote() }
             permission(L("Girişte aç"),
                        L("Bilgisayarı açtığında Flightwall kendiliğinden başlar. macOS bunu Ayarlar > Genel > Giriş Öğeleri’nde de gösterir."),
                        offNote: L("Kapalı: Mac’i açınca Flightwall’ı elle başlatman gerekir."),
-                       icon: "power", isOn: Binding(get: { state.snapshot.launchAtLogin }, set: actions.setLaunchAtLogin))
+                       icon: "power", isOn: $draft.launchAtLogin)
             permission(L("Canlı konum"),
-                       L("Mac’inin konumunu izler; yer değiştirdikçe uçak alanı seninle taşınır. Konum yalnızca bu Mac’te kalır; macOS onay ister."),
+                       L("Mac’inin konumunu izler; yer değiştirdikçe uçak alanı seninle taşınır. Açarsan seçtiğin yerin yerini Mac’in konumu alır. macOS onay ister."),
                        offNote: L("Kapalı: konum sabit kalır, değiştirmek için elle seçersin."),
-                       icon: "location", isOn: $prefs.liveLocation)
+                       icon: "location", isOn: $draft.liveLocation)
+            if draft.liveLocation && state.snapshot.locationDenied { LocationDeniedNote() }
             RightClickPermission()
             permission(L("Ekran paylaşımında gizle"),
                        L("Ekran paylaşırken ya da kaydederken uçaklar ve kart karşı tarafa görünmez."),
                        offNote: L("Kapalı: ekran paylaşırken uçaklar ve kart karşı tarafa da görünür."),
-                       icon: "rectangle.on.rectangle.slash", isOn: Binding(get: { state.snapshot.hideFromSharing }, set: actions.setHideFromSharing))
+                       icon: "rectangle.on.rectangle.slash", isOn: $draft.hideFromSharing)
         }
     }
 
@@ -310,15 +329,16 @@ struct WizardView: View {
             permission(L("Harita arka planı"),
                        L("Radarın altına silik bir Apple Haritalar görüntüsü koyar. Harita için konumun ve yarıçapın Apple’a gider. Kapalı gelir."),
                        offNote: L("Kapalı: radarın altında harita görünmez."),
-                       icon: "map", isOn: Binding(get: { state.snapshot.mapEnabled }, set: actions.setMapEnabled))
+                       icon: "map", isOn: $draft.mapEnabled)
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "photo")
                     .font(.title3)
                     .foregroundStyle(.tint)
                     .frame(width: 26)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Uçak fotoğrafları")).fontWeight(.medium)
-                    TextField(L("Planespotters iletişim e-postası (isteğe bağlı)"), text: Binding(get: { state.snapshot.photoContact }, set: actions.setPhotoContact))
+                    TextField(L("Planespotters iletişim e-postası (isteğe bağlı)"), text: $draft.photoContact)
                         .glassField()
                     Text(L("Uçak fotoğrafları için Planespotters’a kimlik olarak gönderilir. Boş bırakırsan fotoğraf gösterilmez."))
                         .font(.caption)
@@ -332,14 +352,14 @@ struct WizardView: View {
     /// What the user switched off or did not allow, in plain words, for the last step.
     private var missingFeatures: [String] {
         var lines: [String] = []
-        if !state.snapshot.emergencyAlerts || state.snapshot.notificationsDenied {
-            lines.append(state.snapshot.notificationsDenied
-                ? L("Bildirimler: macOS izin vermedi; acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.")
-                : L("Bildirimler: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."))
+        if state.snapshot.notificationsDenied {
+            lines.append(L("Bildirimler: macOS izin vermedi; acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."))
+        } else if !draft.emergencyAlerts {
+            lines.append(L("Bildirimler: acil durum bildirimi gelmez."))
         }
         if !AXIsProcessTrusted() { lines.append(L("Sağ tık: uçağın üstünde sağ tık iki kez gerekir (Erişilebilirlik izni yok).")) }
-        if state.snapshot.photoContact.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(L("Uçak fotoğrafları: e-posta girmediğin için gösterilmez.")) }
-        if !state.snapshot.mapEnabled { lines.append(L("Harita arka planı kapalı.")) }
+        if draft.photoContact.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(L("Uçak fotoğrafları: e-posta girmediğin için gösterilmez.")) }
+        if !draft.mapEnabled { lines.append(L("Harita arka planı kapalı.")) }
         return lines
     }
 
@@ -348,6 +368,7 @@ struct WizardView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 40))
                 .foregroundStyle(.green)
+                .accessibilityHidden(true)
             heading(L("Hazır"), L("Uçaklar birazdan masaüstünde belirecek. Menü çubuğundaki uçak simgesinden ayarlara ulaşabilirsin. Bir uçağa uzun basarsan detay kartı açılır."))
             let missing = missingFeatures
             if !missing.isEmpty {
@@ -384,6 +405,21 @@ struct NotificationsDeniedNote: View {
     }
 }
 
+/// Shown when live location is on but macOS has refused the location permission.
+struct LocationDeniedNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(L("macOS konum iznini vermedi. Canlı konum çalışmaz."), systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(L("Konum ayarlarını aç")) {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") { NSWorkspace.shared.open(url) }
+            }
+        }
+    }
+}
+
 /// Text field that stays readable on the glass backdrop: a soft fill, a faint outline, ink-coloured text.
 struct GlassField: ViewModifier {
     func body(content: Content) -> some View {
@@ -408,6 +444,7 @@ struct RightClickPermission: View {
                 .font(.title3)
                 .foregroundStyle(.tint)
                 .frame(width: 26)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L("Uçağın üstünde sağ tık")).fontWeight(.medium)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in

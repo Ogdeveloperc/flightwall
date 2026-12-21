@@ -27,6 +27,11 @@ final class FlightControlsState {
         var profiles: [LocationProfile] = []
         var canReplay = false
         var notificationsDenied = false
+        var locationDenied = false
+        /// False until the setup guide is finished; the menu then offers only the guide.
+        var isSetUp = true
+        /// The feed in use ("adsb.fi" or "adsb.lol").
+        var sourceName = "adsb.fi"
     }
 
     struct Row: Equatable, Identifiable {
@@ -110,121 +115,127 @@ struct FlightControlsView: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 9) {
-                Toggle(isOn: Binding(get: { state.snapshot.overlayEnabled }, set: actions.setOverlayEnabled)) {
-                    Label(L("Masaüstü katmanı"), systemImage: "macwindow")
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Label(L("Yarıçap"), systemImage: "scope")
-                        Spacer(minLength: 4)
-                        TextField("", value: Binding(get: { radius }, set: { radius = min(max($0, FlightSettings.radii.lowerBound), FlightSettings.radii.upperBound) }), format: .number.grouping(.never))
-                            .glassField()
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 46)
-                            .onSubmit(commitRadius)
-                            .onKeyPress(phases: [.down, .repeat]) { press in
-                                let step = press.modifiers.contains(.shift) ? 10 : 1
-                                switch press.key {
-                                case .upArrow: nudgeRadius(step)
-                                case .downArrow: nudgeRadius(-step)
-                                default: return .ignored
-                                }
-                                return .handled
-                            }
-                            .accessibilityLabel(L("Yarıçap"))
-                        Text("NM").foregroundStyle(.secondary)
-                        Stepper("", value: Binding(get: { radius }, set: { radius = $0; commitRadius() }), in: FlightSettings.radii, step: 5)
-                            .labelsHidden()
+            if !state.snapshot.isSetUp {
+                row(L("Kurulumu tamamla"), symbol: "checkmark.circle", action: actions.runWizard)
+            } else {
+                VStack(alignment: .leading, spacing: 9) {
+                    Toggle(isOn: Binding(get: { state.snapshot.overlayEnabled }, set: { actions.setOverlayEnabled($0) })) {
+                        Label(L("Masaüstü katmanı"), systemImage: "macwindow")
                     }
-                    .monospacedDigit()
-                    .disabled(state.snapshot.settings == nil)
-                    Slider(value: Binding(get: { Double(radius) }, set: { radius = Int($0.rounded()) }),
-                           in: Double(FlightSettings.radii.lowerBound)...Double(FlightSettings.radii.upperBound),
-                           onEditingChanged: { editing in
-                        // Apply when the slider is released, not on every step.
-                        if !editing { commitRadius() }
-                    })
-                    .disabled(state.snapshot.settings == nil)
-                    .accessibilityLabel(L("Yarıçap"))
-                    .accessibilityValue(L("%d deniz mili", radius))
-                }
-            }
-            .font(.callout)
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .padding(.horizontal, 4)
-
-            Divider()
-
-            VStack(spacing: 2) {
-                row(L("Şimdi güncelle"), symbol: "arrow.clockwise", action: actions.refresh)
-                    .disabled(!state.snapshot.canRefresh)
-                row(locator.isFinding ? L("Konum alınıyor…") : L("Konumu yenile"), symbol: "location", action: locator.request)
-                    .disabled(locator.isFinding)
-                if let message = locator.message {
-                    Text(message)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                }
-                row(L("Konum seç"), symbol: "mappin.and.ellipse") { picking.toggle(); if !picking { places.clear(); places.query = "" } }
-                if let name = currentPlaceName {
-                    Label(name, systemImage: "mappin.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .padding(.horizontal, 8)
-                }
-                if picking { placePicker }
-                if state.snapshot.canReplay {
-                    row(L("Son saati tekrar oynat"), symbol: "backward.end.circle", action: actions.startReplay)
-                }
-                row(L("Ayarlar…"), symbol: "gearshape", action: actions.openSettings)
-                    .keyboardShortcut(",", modifiers: .command)
-            }
-
-            if !state.snapshot.nearby.isEmpty {
-                Divider()
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(state.snapshot.nearby) { row in
-                        Button { actions.openFlight(row.id) } label: {
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text([row.title, row.route].compactMap { $0 }.joined(separator: "  "))
-                                    .font(.callout.weight(.medium))
-                                    .lineLimit(1)
-                                if !row.detail.isEmpty {
-                                    Text(row.detail)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Label(L("Yarıçap"), systemImage: "scope")
+                            Spacer(minLength: 4)
+                            TextField("", value: Binding(get: { radius }, set: { radius = min(max($0, FlightSettings.radii.lowerBound), FlightSettings.radii.upperBound) }), format: .number.grouping(.never))
+                                .glassField()
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 46)
+                                .onSubmit(commitRadius)
+                                .onKeyPress(phases: [.down, .repeat]) { press in
+                                    let step = press.modifiers.contains(.shift) ? 10 : 1
+                                    switch press.key {
+                                    case .upArrow: nudgeRadius(step)
+                                    case .downArrow: nudgeRadius(-step)
+                                    default: return .ignored
+                                    }
+                                    return .handled
                                 }
-                            }
-                            Spacer(minLength: 6)
-                            Text(row.distance)
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                                .accessibilityLabel(L("Yarıçap"))
+                            Text("NM").foregroundStyle(.secondary)
+                            Stepper("", value: Binding(get: { radius }, set: { radius = $0; commitRadius() }), in: FlightSettings.radii, step: 5)
+                                .labelsHidden()
+                                .accessibilityLabel(L("Yarıçap"))
                         }
-                        .contentShape(Rectangle())
-                        }
-                        .buttonStyle(RowButtonStyle())
-                        .help(L("adsb.fi’de aç"))
-                        .contextMenu {
-                            Button(L("Kartı kopyala")) { actions.copyCard(row.id) }
-                            Button(L("adsb.fi’de aç")) { actions.openFlight(row.id) }
-                        }
-                        .accessibilityElement(children: .combine)
+                        .monospacedDigit()
+                        .disabled(state.snapshot.settings == nil)
+                        Slider(value: Binding(get: { Double(radius) }, set: { radius = Int($0.rounded()) }),
+                               in: Double(FlightSettings.radii.lowerBound)...Double(FlightSettings.radii.upperBound),
+                               onEditingChanged: { editing in
+                            // Apply when the slider is released, not on every step.
+                            if !editing { commitRadius() }
+                        })
+                        .disabled(state.snapshot.settings == nil)
+                        .accessibilityLabel(L("Yarıçap"))
+                        .accessibilityValue(L("%d deniz mili", radius))
                     }
                 }
+                .font(.callout)
+                .toggleStyle(.switch)
+                .controlSize(.small)
                 .padding(.horizontal, 4)
+
+                Divider()
+
+                VStack(spacing: 2) {
+                    row(L("Şimdi güncelle"), symbol: "arrow.clockwise", action: actions.refresh)
+                        .disabled(!state.snapshot.canRefresh)
+                    row(locator.isFinding ? L("Konum alınıyor…") : L("Konumu yenile"), symbol: "location", action: locator.request)
+                        .disabled(locator.isFinding)
+                    if let message = locator.message {
+                        Text(message)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                    }
+                    row(L("Konum seç"), symbol: "mappin.and.ellipse") { picking.toggle(); if !picking { places.clear(); places.query = "" } }
+                    if let name = currentPlaceName {
+                        Label(name, systemImage: "mappin.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .padding(.horizontal, 8)
+                    }
+                    if picking { placePicker }
+                    if state.snapshot.canReplay {
+                        row(L("Son saati tekrar oynat"), symbol: "backward.end.circle", action: actions.startReplay)
+                    }
+                    row(L("Ayarlar…"), symbol: "gearshape", action: actions.openSettings)
+                        .keyboardShortcut(",", modifiers: .command)
+                }
+
+                if !state.snapshot.nearby.isEmpty && !picking {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(state.snapshot.nearby) { row in
+                            Button { actions.openFlight(row.id) } label: {
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text([row.title, row.route].compactMap { $0 }.joined(separator: "  "))
+                                        .font(.callout.weight(.medium))
+                                        .lineLimit(1)
+                                    if !row.detail.isEmpty {
+                                        Text(row.detail)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer(minLength: 6)
+                                Text(row.distance)
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                            }
+                            .buttonStyle(RowButtonStyle())
+                            .help(L("%@’de aç", state.snapshot.sourceName))
+                            .contextMenu {
+                                Button(L("Kartı kopyala")) { actions.copyCard(row.id) }
+                                Button(L("%@’de aç", state.snapshot.sourceName)) { actions.openFlight(row.id) }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                }
+
             }
 
             Divider()
 
             HStack {
-                Button("adsb.fi", systemImage: "arrow.up.right", action: actions.openSource)
+                Button(state.snapshot.sourceName, systemImage: "arrow.up.right", action: actions.openSource)
                     .help(L("Veri kaynağını aç"))
                 Spacer()
                 Button(L("Çıkış"), systemImage: "power", action: actions.quit)
@@ -256,6 +267,7 @@ struct FlightControlsView: View {
                 TextField(L("Yer ara (şehir, adres, havalimanı)"), text: $places.query)
                     .textFieldStyle(.plain)
                     .accessibilityLabel(L("Yer ara"))
+                    .onSubmit { if let first = places.results.first { choosePlace(first) } }
                 if places.isSearching { ProgressView().controlSize(.mini) }
             }
             .glassField()
