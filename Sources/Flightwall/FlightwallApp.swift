@@ -30,6 +30,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     private let heldPollInterval: TimeInterval = 5
     private let notifier = EmergencyNotifier()
     private let prefs = AppPreferences()
+    private let liveLocation = LiveLocation()
     private let speaker = Speaker()
     private var usedSource = ADSBClient.Source.adsbFi
     private var sightings = SightingLog.load()
@@ -78,11 +79,14 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             self?.updateMenuTitle()
             self?.applyHotkeys()
             self?.syncControls()
+            self?.applyLiveLocation()
         }
+        liveLocation.onMove = { [weak self] here in self?.followLocation(here) }
         // An upgrade from a version without the wizard (location set, wizard never started) skips it.
         // A wizard that was started but not finished comes back until "Bitir" is pressed.
         if defaults.data(forKey: "flightSettings") != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
         applyHotkeys()
+        applyLiveLocation()
         if let data = defaults.data(forKey: "flightSettings"),
            let saved = try? JSONDecoder().decode(FlightSettings.self, from: data), saved.isValid {
             settings = saved
@@ -212,6 +216,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             self?.defaults.set(true, forKey: "onboarded")
             self?.defaults.set(false, forKey: "wizardPending")
             self?.applyHotkeys()
+            self?.applyLiveLocation()
             self?.refresh()
             if self?.emergencyAlerts == true { self?.requestNotifications() }
             self?.settingsWindow?.close()
@@ -237,7 +242,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         }
         settingsWindow?.close()
         let host: NSHostingController<AnyView> = NSHostingController(rootView: wizard
-            ? AnyView(WizardView(state: controls, actions: actions).buttonStyle(.glass).windowBackdrop())
+            ? AnyView(WizardView(state: controls, actions: actions, prefs: prefs).buttonStyle(.glass).windowBackdrop())
             : AnyView(SettingsView(state: controls, actions: actions, prefs: prefs).buttonStyle(.glass).windowBackdrop()))
         let window = NSWindow(contentViewController: host)
         window.title = wizard ? L("Flightwall — Kurulum") : L("Flightwall — Ayarlar")
@@ -556,6 +561,17 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             }
     }
 
+    private func applyLiveLocation() {
+        liveLocation.set(enabled: prefs.liveLocation && isSetUp)
+    }
+
+    private func followLocation(_ here: Coordinates) {
+        guard isSetUp, prefs.liveLocation, let current = settings else { return }
+        let moved = here.offset(from: current.center)
+        guard (moved.east * moved.east + moved.north * moved.north).squareRoot() > 1 else { return }
+        save(FlightSettings(center: here, radius: current.radius))
+    }
+
     private func save(_ settings: FlightSettings) {
         guard let data = try? JSONEncoder().encode(settings) else { return }
         defaults.set(data, forKey: "flightSettings")
@@ -566,6 +582,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         if changed { clear() }
         enabled = true
         refresh()
+        syncControls()
     }
 
     @objc private func refresh() {

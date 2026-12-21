@@ -47,6 +47,8 @@ final class AppPreferences {
     var dailySummary: Bool { didSet { save(dailySummary, "dailySummary") } }
     var summaryHour: Double { didSet { save(summaryHour, "summaryHour") } }
     var replay: Bool { didSet { save(replay, "replay") } }
+    /// Follow the Mac's position and move the aircraft area with it. Off by default.
+    var liveLocation: Bool { didSet { save(liveLocation, "liveLocation") } }
     var profiles: [LocationProfile] { didSet { save(profiles, "locationProfiles") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -70,6 +72,7 @@ final class AppPreferences {
         dailySummary = defaults.object(forKey: "dailySummary") as? Bool ?? false
         summaryHour = min(max(defaults.object(forKey: "summaryHour") as? Double ?? 21, 0), 23)
         replay = defaults.object(forKey: "replay") as? Bool ?? true
+        liveLocation = defaults.object(forKey: "liveLocation") as? Bool ?? false
         profiles = defaults.string(forKey: "locationProfiles").flatMap { Self.decode([LocationProfile].self, $0) } ?? []
     }
 

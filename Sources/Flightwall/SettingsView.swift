@@ -106,6 +106,7 @@ struct SettingsView: View {
                 if state.snapshot.notificationsDenied { NotificationsDeniedNote() }
                 Toggle(L("Acil durum bildirimi"), isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
                 Toggle(L("Ekran paylaşımında gizle"), isOn: Binding(get: { state.snapshot.hideFromSharing }, set: actions.setHideFromSharing))
+                Toggle(L("Canlı konum"), isOn: $prefs.liveLocation)
                 WatchSection(prefs: prefs)
                 Section {
                     Toggle(L("Uçak defteri"), isOn: $prefs.sightingLog)
@@ -172,12 +173,14 @@ struct SettingsView: View {
 struct WizardView: View {
     let state: FlightControlsState
     let actions: FlightActions
+    @Bindable var prefs: AppPreferences
     @State private var step: Int
     private let lastStep = 4
 
-    init(state: FlightControlsState, actions: FlightActions, step: Int = 0) {
+    init(state: FlightControlsState, actions: FlightActions, prefs: AppPreferences, step: Int = 0) {
         self.state = state
         self.actions = actions
+        self.prefs = prefs
         _step = State(initialValue: step)
     }
 
@@ -289,6 +292,10 @@ struct WizardView: View {
                        L("Bilgisayarı açtığında Flightwall kendiliğinden başlar. macOS bunu Ayarlar > Genel > Giriş Öğeleri’nde de gösterir."),
                        offNote: L("Kapalı: Mac’i açınca Flightwall’ı elle başlatman gerekir."),
                        icon: "power", isOn: Binding(get: { state.snapshot.launchAtLogin }, set: actions.setLaunchAtLogin))
+            permission(L("Canlı konum"),
+                       L("Mac’inin konumunu izler; yer değiştirdikçe uçak alanı seninle taşınır. Konum yalnızca bu Mac’te kalır; macOS onay ister."),
+                       offNote: L("Kapalı: konum sabit kalır, değiştirmek için elle seçersin."),
+                       icon: "location", isOn: $prefs.liveLocation)
             RightClickPermission()
             permission(L("Ekran paylaşımında gizle"),
                        L("Ekran paylaşırken ya da kaydederken uçaklar ve kart karşı tarafa görünmez."),
