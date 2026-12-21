@@ -136,9 +136,11 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         RunLoop.main.add(timer, forMode: .common)
         tickNow()
         NSApp.setActivationPolicy(.accessory)
-        // Anyone who already chose a location skips the wizard.
-        if settings != nil { defaults.set(true, forKey: "onboarded") }
+        // An upgrade from a version without the wizard (location set, wizard never started) skips it.
+        // A wizard that was started but not finished comes back until "Bitir" is pressed.
+        if settings != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
         if !defaults.bool(forKey: "onboarded") {
+            defaults.set(true, forKey: "wizardPending")
             DispatchQueue.main.async { [weak self] in self?.showSettings(wizard: true) }
         }
     }
@@ -202,6 +204,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         runWizard: { [weak self] in self?.showSettings(wizard: true) },
         finishWizard: { [weak self] in
             self?.defaults.set(true, forKey: "onboarded")
+            self?.defaults.set(false, forKey: "wizardPending")
             if self?.emergencyAlerts == true { self?.notifier.requestPermission() }
             self?.settingsWindow?.close()
         },
@@ -256,8 +259,17 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         if NSApp.isActive { settingsWindow?.level = .normal }
     }
 
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard showingWizard, !defaults.bool(forKey: "onboarded") else { return true }
+        let alert = NSAlert()
+        alert.messageText = L("Kurulum bitmedi")
+        alert.informativeText = L("Şimdi kapatırsan ayarlar varsayılan kalır, izinler verilmez ve kurulum bir sonraki açılışta yeniden gelir. Konum seçilmediyse uçak görünmez.")
+        alert.addButton(withTitle: L("Kuruluma devam et"))
+        alert.addButton(withTitle: L("Yine de kapat"))
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     func windowWillClose(_ notification: Notification) {
-        if showingWizard, settings != nil { defaults.set(true, forKey: "onboarded") }
         settingsWindow = nil
         NSApp.setActivationPolicy(.accessory)
     }

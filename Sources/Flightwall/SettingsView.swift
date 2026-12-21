@@ -213,7 +213,7 @@ struct WizardView: View {
             }
             .padding(14)
         }
-        .frame(width: 480, height: 440)
+        .frame(width: 480, height: 520)
     }
 
     private func heading(_ title: String, _ text: String) -> some View {
@@ -250,7 +250,7 @@ struct WizardView: View {
     }
 
     /// One switch with a plain explanation under it.
-    private func permission(_ title: String, _ detail: String, icon: String, isOn: Binding<Bool>) -> some View {
+    private func permission(_ title: String, _ detail: String, offNote: String? = nil, icon: String, isOn: Binding<Bool>) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.title3)
@@ -262,6 +262,12 @@ struct WizardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let offNote, !isOn.wrappedValue {
+                    Label(offNote, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -271,13 +277,16 @@ struct WizardView: View {
             heading(L("İzinler"), L("Flightwall yalnızca aşağıdakileri ister. Hepsini sonra Ayarlar’dan değiştirebilirsin."))
             permission(L("Acil durum bildirimi"),
                        L("Yakındaki bir uçak acil durum kodu (7500, 7600, 7700) verirse macOS bildirimi gönderir. Bitir’e basınca macOS bunun için onay ister."),
+                       offNote: L("Kapalı: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."),
                        icon: "bell", isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
             permission(L("Girişte aç"),
                        L("Bilgisayarı açtığında Flightwall kendiliğinden başlar. macOS bunu Ayarlar > Genel > Giriş Öğeleri’nde de gösterir."),
+                       offNote: L("Kapalı: Mac’i açınca Flightwall’ı elle başlatman gerekir."),
                        icon: "power", isOn: Binding(get: { state.snapshot.launchAtLogin }, set: actions.setLaunchAtLogin))
             RightClickPermission()
             permission(L("Ekran paylaşımında gizle"),
                        L("Ekran paylaşırken ya da kaydederken uçaklar ve kart karşı tarafa görünmez."),
+                       offNote: L("Kapalı: ekran paylaşırken uçaklar ve kart karşı tarafa da görünür."),
                        icon: "rectangle.on.rectangle.slash", isOn: Binding(get: { state.snapshot.hideFromSharing }, set: actions.setHideFromSharing))
         }
     }
@@ -287,6 +296,7 @@ struct WizardView: View {
             heading(L("İsteğe bağlı"), L("İkisi de internet kullanır. İstemezsen boş bırak."))
             permission(L("Harita arka planı"),
                        L("Radarın altına silik bir Apple Haritalar görüntüsü koyar. Harita için konumun ve yarıçapın Apple’a gider. Kapalı gelir."),
+                       offNote: L("Kapalı: radarın altında harita görünmez."),
                        icon: "map", isOn: Binding(get: { state.snapshot.mapEnabled }, set: actions.setMapEnabled))
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "photo")
@@ -306,12 +316,37 @@ struct WizardView: View {
         }
     }
 
+    /// What the user switched off or did not allow, in plain words, for the last step.
+    private var missingFeatures: [String] {
+        var lines: [String] = []
+        if !state.snapshot.emergencyAlerts { lines.append(L("Bildirimler: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.")) }
+        if !AXIsProcessTrusted() { lines.append(L("Sağ tık: uçağın üstünde sağ tık iki kez gerekir (Erişilebilirlik izni yok).")) }
+        if state.snapshot.photoContact.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(L("Uçak fotoğrafları: e-posta girmediğin için gösterilmez.")) }
+        if !state.snapshot.mapEnabled { lines.append(L("Harita arka planı kapalı.")) }
+        return lines
+    }
+
     private var done: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 40))
                 .foregroundStyle(.green)
             heading(L("Hazır"), L("Uçaklar birazdan masaüstünde belirecek. Menü çubuğundaki uçak simgesinden ayarlara ulaşabilirsin. Bir uçağa uzun basarsan detay kartı açılır."))
+            let missing = missingFeatures
+            if !missing.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("Şunlar şu an çalışmayacak:")).font(.callout.weight(.semibold))
+                    ForEach(missing, id: \.self) { line in
+                        Label(line, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(L("Hepsini Ayarlar’dan sonra açabilirsin."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 }
