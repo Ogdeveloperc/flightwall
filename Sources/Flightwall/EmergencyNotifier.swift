@@ -10,10 +10,16 @@ final class EmergencyNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     private var announced = Set<String>()
 
-    func requestPermission() {
+    func requestPermission(then done: (@Sendable () -> Void)? = nil) {
         guard let center else { return }
         center.delegate = self
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in done?() }
+    }
+
+    /// True when macOS has refused notifications for this app (outside an app bundle: false).
+    func isDenied() async -> Bool {
+        guard let center else { return false }
+        return await center.notificationSettings().authorizationStatus == .denied
     }
 
     private var watched: [String: Date] = [:]

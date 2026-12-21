@@ -103,6 +103,7 @@ struct SettingsView: View {
             .tabItem { Label(L("Kart"), systemImage: "rectangle.on.rectangle") }
 
             Form {
+                if state.snapshot.notificationsDenied { NotificationsDeniedNote() }
                 Toggle(L("Acil durum bildirimi"), isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
                 Toggle(L("Ekran paylaşımında gizle"), isOn: Binding(get: { state.snapshot.hideFromSharing }, set: actions.setHideFromSharing))
                 WatchSection(prefs: prefs)
@@ -142,7 +143,7 @@ struct SettingsView: View {
             Form {
                 Toggle(L("Girişte aç"), isOn: Binding(get: { state.snapshot.launchAtLogin }, set: actions.setLaunchAtLogin))
                 Section {
-                    TextField(L("E-posta"), text: Binding(get: { state.snapshot.photoContact }, set: actions.setPhotoContact))
+                    TextField(L("E-posta"), text: Binding(get: { state.snapshot.photoContact }, set: actions.setPhotoContact)).glassField()
                         .textContentType(.emailAddress)
                 } header: {
                     Text(L("Planespotters iletişim e-postası"))
@@ -275,10 +276,12 @@ struct WizardView: View {
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 16) {
             heading(L("İzinler"), L("Flightwall yalnızca aşağıdakileri ister. Hepsini sonra Ayarlar’dan değiştirebilirsin."))
+                .onAppear { if state.snapshot.emergencyAlerts { actions.requestNotifications() } }
             permission(L("Acil durum bildirimi"),
                        L("Yakındaki bir uçak acil durum kodu (7500, 7600, 7700) verirse macOS bildirimi gönderir. Bitir’e basınca macOS bunun için onay ister."),
                        offNote: L("Kapalı: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."),
                        icon: "bell", isOn: Binding(get: { state.snapshot.emergencyAlerts }, set: actions.setEmergencyAlerts))
+            if state.snapshot.notificationsDenied { NotificationsDeniedNote() }
             permission(L("Girişte aç"),
                        L("Bilgisayarı açtığında Flightwall kendiliğinden başlar. macOS bunu Ayarlar > Genel > Giriş Öğeleri’nde de gösterir."),
                        offNote: L("Kapalı: Mac’i açınca Flightwall’ı elle başlatman gerekir."),
@@ -306,7 +309,7 @@ struct WizardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Uçak fotoğrafları")).fontWeight(.medium)
                     TextField(L("Planespotters iletişim e-postası (isteğe bağlı)"), text: Binding(get: { state.snapshot.photoContact }, set: actions.setPhotoContact))
-                        .textFieldStyle(.roundedBorder)
+                        .glassField()
                     Text(L("Uçak fotoğrafları için Planespotters’a kimlik olarak gönderilir. Boş bırakırsan fotoğraf gösterilmez."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -319,7 +322,11 @@ struct WizardView: View {
     /// What the user switched off or did not allow, in plain words, for the last step.
     private var missingFeatures: [String] {
         var lines: [String] = []
-        if !state.snapshot.emergencyAlerts { lines.append(L("Bildirimler: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.")) }
+        if !state.snapshot.emergencyAlerts || state.snapshot.notificationsDenied {
+            lines.append(state.snapshot.notificationsDenied
+                ? L("Bildirimler: macOS izin vermedi; acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.")
+                : L("Bildirimler: acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."))
+        }
         if !AXIsProcessTrusted() { lines.append(L("Sağ tık: uçağın üstünde sağ tık iki kez gerekir (Erişilebilirlik izni yok).")) }
         if state.snapshot.photoContact.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(L("Uçak fotoğrafları: e-posta girmediğin için gösterilmez.")) }
         if !state.snapshot.mapEnabled { lines.append(L("Harita arka planı kapalı.")) }
@@ -351,6 +358,38 @@ struct WizardView: View {
     }
 }
 
+
+/// Shown when macOS has refused notifications: says what stops working and where to change it.
+struct NotificationsDeniedNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(L("macOS bildirimlere izin vermedi. Acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez."), systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(L("Bildirim ayarlarını aç")) {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
+            }
+            .controlSize(.small)
+        }
+    }
+}
+
+/// Text field that stays readable on the glass backdrop: a soft fill, a faint outline, ink-coloured text.
+struct GlassField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.22)))
+    }
+}
+
+extension View {
+    func glassField() -> some View { modifier(GlassField()) }
+}
 
 /// Asks for the Accessibility permission, which lets a right click on an aircraft reach the desktop menu.
 struct RightClickPermission: View {

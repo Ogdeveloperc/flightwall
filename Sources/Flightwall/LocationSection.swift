@@ -16,7 +16,7 @@ struct LocationSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 TextField(L("Yer ara (şehir, adres, havalimanı)"), text: $places.query)
-                    .textFieldStyle(.roundedBorder)
+                    .glassField()
                     .onSubmit(places.search)
                     .accessibilityLabel(L("Yer ara"))
                 Button(L("Ara"), systemImage: "magnifyingglass", action: places.search)
@@ -54,12 +54,11 @@ struct LocationSection: View {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
-                TextField(L("Enlem"), text: $latitude)
+                TextField(L("Enlem"), text: $latitude).glassField()
                     .accessibilityHint(L("−90 ile 90 arasında"))
-                TextField(L("Boylam"), text: $longitude)
+                TextField(L("Boylam"), text: $longitude).glassField()
                     .accessibilityHint(L("−180 ile 180 arasında"))
             }
-            .textFieldStyle(.roundedBorder)
             .onSubmit(apply)
             Stepper(L("Yarıçap: %d NM", radius), value: $radius, in: FlightSettings.radii, step: 5)
             HStack {

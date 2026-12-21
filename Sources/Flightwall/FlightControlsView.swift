@@ -26,6 +26,7 @@ final class FlightControlsState {
         var photoContact = ""
         var profiles: [LocationProfile] = []
         var canReplay = false
+        var notificationsDenied = false
     }
 
     struct Row: Equatable, Identifiable {
@@ -55,6 +56,7 @@ struct FlightActions {
     let setMarkerColor: (String) -> Void
     let setHideFromSharing: (Bool) -> Void
     let setEmergencyAlerts: (Bool) -> Void
+    let requestNotifications: () -> Void
     let setAllScreens: (Bool) -> Void
     let setMinAltitude: (Int) -> Void
     let setLaunchAtLogin: (Bool) -> Void
@@ -113,7 +115,7 @@ struct FlightControlsView: View {
                         Label(L("Yarıçap"), systemImage: "scope")
                         Spacer(minLength: 4)
                         TextField("", value: Binding(get: { radius }, set: { radius = min(max($0, FlightSettings.radii.lowerBound), FlightSettings.radii.upperBound) }), format: .number.grouping(.never))
-                            .textFieldStyle(.roundedBorder)
+                            .glassField()
                             .multilineTextAlignment(.trailing)
                             .frame(width: 46)
                             .onSubmit(commitRadius)

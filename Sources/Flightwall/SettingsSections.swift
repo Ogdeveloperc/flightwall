@@ -23,7 +23,7 @@ struct ProfileSection: View {
                 .buttonStyle(.borderless)
             }
             HStack {
-                TextField(L("Profil adı"), text: $name)
+                TextField(L("Profil adı"), text: $name).glassField()
                 Button(L("Şu anki konumu kaydet")) {
                     guard let current else { return }
                     prefs.profiles.append(LocationProfile(name: name.trimmingCharacters(in: .whitespaces), center: current.center, radius: current.radius))
@@ -65,7 +65,7 @@ struct WatchSection: View {
                 }
                 .labelsHidden()
                 .frame(width: 120)
-                TextField(kind.example, text: $text)
+                TextField(kind.example, text: $text).glassField()
                 Toggle(L("Tepemden geçerken"), isOn: $overhead).toggleStyle(.checkbox)
                 Button(L("Ekle")) {
                     prefs.watchRules.append(WatchRule(kind: kind, text: text.trimmingCharacters(in: .whitespaces), overhead: overhead))

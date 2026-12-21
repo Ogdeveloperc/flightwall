@@ -136,6 +136,10 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         RunLoop.main.add(timer, forMode: .common)
         tickNow()
         NSApp.setActivationPolicy(.accessory)
+        refreshNotifications()
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshNotifications() }
+        }
         // An upgrade from a version without the wizard (location set, wizard never started) skips it.
         // A wizard that was started but not finished comes back until "Bitir" is pressed.
         if settings != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
@@ -194,6 +198,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         setMarkerColor: { [weak self] value in self?.setMarkerColor(value) },
         setHideFromSharing: { [weak self] value in self?.setHideFromSharing(value) },
         setEmergencyAlerts: { [weak self] value in self?.setEmergencyAlerts(value) },
+        requestNotifications: { [weak self] in self?.requestNotifications() },
         setAllScreens: { [weak self] value in self?.setAllScreens(value) },
         setMinAltitude: { [weak self] value in self?.setMinAltitude(value) },
         setLaunchAtLogin: { [weak self] value in self?.setLaunchAtLogin(value) },
@@ -205,7 +210,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         finishWizard: { [weak self] in
             self?.defaults.set(true, forKey: "onboarded")
             self?.defaults.set(false, forKey: "wizardPending")
-            if self?.emergencyAlerts == true { self?.notifier.requestPermission() }
+            if self?.emergencyAlerts == true { self?.requestNotifications() }
             self?.settingsWindow?.close()
         },
         openSource: { [weak self] in self?.openSource() },
@@ -297,6 +302,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         )
         snapshot.settings = settings
         snapshot.profiles = prefs.profiles
+        snapshot.notificationsDenied = notificationsDenied
         snapshot.canReplay = prefs.replay && replayBuffer.frames.count > 3 && liveTracks == nil
         snapshot.photoContact = defaults.string(forKey: "photoContact") ?? ""
         if controls.snapshot != snapshot { controls.snapshot = snapshot }
@@ -432,10 +438,25 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         syncControls()
     }
 
+    private var notificationsDenied = false
+
+    private func requestNotifications() {
+        notifier.requestPermission { [weak self] in Task { @MainActor in self?.refreshNotifications() } }
+    }
+
+    private func refreshNotifications() {
+        Task { @MainActor in
+            let denied = await notifier.isDenied()
+            guard denied != notificationsDenied else { return }
+            notificationsDenied = denied
+            syncControls()
+        }
+    }
+
     private func setEmergencyAlerts(_ value: Bool) {
         emergencyAlerts = value
         defaults.set(value, forKey: "emergencyAlerts")
-        if value { notifier.requestPermission() }
+        if value { requestNotifications() }
         syncControls()
     }
 
