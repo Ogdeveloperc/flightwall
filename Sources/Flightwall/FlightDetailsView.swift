@@ -77,7 +77,7 @@ struct FlightDetailsView: View, Equatable {
             if let airline { airlineBadge(airline) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(route?.callsign_iata ?? flight.label)
+                    Text(route?.shownCallsign(fallback: flight.label) ?? flight.label)
                         .font(.system(.title3, weight: .semibold))
                         .lineLimit(1)
                     if options.flag, let flag = route?.airline?.flag {
@@ -299,7 +299,7 @@ struct FlightDetailsView: View, Equatable {
     }
 
     private var spokenSummary: String {
-        var parts = [route?.callsign_iata ?? flight.label]
+        var parts = [route?.shownCallsign(fallback: flight.label) ?? flight.label]
         if let name = airline?.name { parts.append(name) }
         if let origin = route?.origin.code, let destination = route?.destination.code {
             parts.append(L("%@ kalkışlı, %@ varışlı olağan rota", origin, destination))

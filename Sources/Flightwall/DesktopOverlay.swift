@@ -187,7 +187,7 @@ final class DesktopOverlay {
             marker.view.scale = CGFloat(markerScale)
             marker.view.shadowDepth = altitudeShadow ? CGFloat(min(1, (plane.flight.altitude ?? 0) / 40_000) * 12) : 0
             let layout = marker.view.update(
-                label: Self.label(for: plane.flight, name: plane.route?.callsign_iata),
+                label: Self.label(for: plane.flight, name: plane.route?.shownCallsign(fallback: plane.flight.label)),
                 route: plane.route?.label,
                 course: plane.course,
                 color: plane.flight.emergencyDescription == nil ? plane.color : NSColor.systemRed,
