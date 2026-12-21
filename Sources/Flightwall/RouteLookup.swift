@@ -42,12 +42,6 @@ final class RouteLookup {
         let callsign_iata: String?
         let airline: Airline?
 
-        /// The flight number to show. An airline without an IATA code gets a bare "6RK" from ADSBdb,
-        /// which hides who flies it, so the full callsign is shown instead.
-        func shownCallsign(fallback: String) -> String {
-            if let airline, (airline.iata ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return fallback }
-            return callsign_iata ?? fallback
-        }
         let origin: Airport
         let destination: Airport
 

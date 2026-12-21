@@ -187,7 +187,7 @@ final class DesktopOverlay {
             marker.view.scale = CGFloat(markerScale)
             marker.view.shadowDepth = altitudeShadow ? CGFloat(min(1, (plane.flight.altitude ?? 0) / 40_000) * 12) : 0
             let layout = marker.view.update(
-                label: Self.label(for: plane.flight, name: plane.route?.shownCallsign(fallback: plane.flight.label)),
+                label: Self.label(for: plane.flight),
                 route: plane.route?.label,
                 course: plane.course,
                 color: plane.flight.emergencyDescription == nil ? plane.color : NSColor.systemRed,
@@ -209,8 +209,8 @@ final class DesktopOverlay {
         }
     }
 
-    private static func label(for flight: AircraftObservation, name: String?) -> String {
-        var text = name ?? flight.label
+    private static func label(for flight: AircraftObservation) -> String {
+        var text = flight.label
         switch flight.trend {
         case .climbing: text += " ↑"
         case .descending: text += " ↓"

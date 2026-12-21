@@ -677,7 +677,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
                 }
                 return FlightControlsState.Row(
                     id: flight.id,
-                    title: route?.shownCallsign(fallback: flight.label) ?? flight.label,
+                    title: flight.label,
                     route: route?.label,
                     detail: parts.joined(separator: " · "),
                     distance: "\(distance.formatted(.number.precision(.fractionLength(1)))) NM"
