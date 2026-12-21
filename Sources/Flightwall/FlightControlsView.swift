@@ -78,6 +78,10 @@ struct FlightControlsView: View {
     let actions: FlightActions
     @State private var locator = LocationRequest()
     @State private var radius = 25
+    @State private var picking = false
+    @State private var places = PlaceSearch()
+    @AppStorage("locationName") private var locationName = ""
+    @AppStorage("locationNameFor") private var locationNameFor = ""
 
     private func nudgeRadius(_ delta: Int) {
         radius = min(max(radius + delta, FlightSettings.radii.lowerBound), FlightSettings.radii.upperBound)
@@ -164,24 +168,15 @@ struct FlightControlsView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
                 }
-                Menu {
-                    if let name = currentPlaceName {
-                        Text(name)
-                        Divider()
-                    }
-                    ForEach(state.snapshot.profiles) { profile in
-                        Button(profile.name) {
-                            actions.saveSettings(FlightSettings(center: profile.center, radius: profile.radius))
-                        }
-                    }
-                    if !state.snapshot.profiles.isEmpty { Divider() }
-                    Button(L("Yer ara…"), systemImage: "magnifyingglass", action: actions.openSettings)
-                } label: {
-                    Label(L("Konum seç"), systemImage: "mappin.and.ellipse")
+                row(L("Konum seç"), symbol: "mappin.and.ellipse") { picking.toggle(); if !picking { places.clear(); places.query = "" } }
+                if let name = currentPlaceName {
+                    Label(name, systemImage: "mappin.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .padding(.horizontal, 8)
                 }
-                .menuStyle(.borderlessButton)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
+                if picking { placePicker }
                 if state.snapshot.canReplay {
                     row(L("Son saati tekrar oynat"), symbol: "backward.end.circle", action: actions.startReplay)
                 }
@@ -252,6 +247,56 @@ struct FlightControlsView: View {
             guard let coordinate else { return }
             actions.saveSettings(FlightSettings(center: coordinate, radius: state.snapshot.settings?.radius ?? radius))
         }
+    }
+
+    private var placePicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(L("Yer ara (şehir, adres, havalimanı)"), text: $places.query)
+                    .textFieldStyle(.plain)
+                    .accessibilityLabel(L("Yer ara"))
+                if places.isSearching { ProgressView().controlSize(.mini) }
+            }
+            .glassField()
+            .onChange(of: places.query) { _, _ in places.searchSoon() }
+            ForEach(places.results) { place in
+                Button { choosePlace(place) } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(place.name).font(.callout).lineLimit(1)
+                        if !place.detail.isEmpty { Text(place.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RowButtonStyle())
+            }
+            if let message = places.message { Text(message).font(.caption2).foregroundStyle(.secondary) }
+            if places.query.isEmpty {
+                ForEach(state.snapshot.profiles) { profile in
+                    Button {
+                        actions.saveSettings(FlightSettings(center: profile.center, radius: profile.radius))
+                        picking = false
+                    } label: {
+                        Label(profile.name, systemImage: "bookmark")
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowButtonStyle())
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func choosePlace(_ place: PlaceSearch.Place) {
+        locationName = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
+        locationNameFor = "\(place.coordinates.latitude),\(place.coordinates.longitude)"
+        places.clear()
+        places.query = ""
+        picking = false
+        actions.saveSettings(FlightSettings(center: place.coordinates, radius: state.snapshot.settings?.radius ?? radius))
     }
 
     /// The name of the chosen place, only while it still belongs to the current centre.
