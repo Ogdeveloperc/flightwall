@@ -37,8 +37,8 @@ final class MapBackdrop {
         let options = MKMapSnapshotter.Options()
         options.mapRect = rect
         options.size = CGSize(width: max(200, size.width / 2), height: max(200, size.height / 2))
-        options.mapType = .mutedStandard
-        options.pointOfInterestFilter = .excludingAll
+        // Satellite imagery carries no place names, so no district labels end up on the desktop.
+        options.mapType = .satellite
         options.showsBuildings = false
         options.appearance = NSAppearance(named: .darkAqua)
         MKMapSnapshotter(options: options).start { [weak self] snapshot, _ in
