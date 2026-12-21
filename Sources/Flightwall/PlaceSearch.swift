@@ -48,7 +48,22 @@ final class PlaceSearch {
         }
     }
 
+    /// Searches shortly after the last keystroke, so results follow the typing.
+    func searchSoon() {
+        debounce?.cancel()
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2 else { clear(); return }
+        debounce = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            search()
+        }
+    }
+
+    private var debounce: Task<Void, Never>?
+
     func clear() {
+        debounce?.cancel()
         task?.cancel()
         results = []
         message = nil

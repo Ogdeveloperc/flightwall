@@ -16,7 +16,11 @@ struct ProfileSection: View {
                         Text("\(profile.radius) NM").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(L("Kullan")) { save(FlightSettings(center: profile.center, radius: profile.radius)) }
+                    Button(L("Kullan")) {
+                        UserDefaults.standard.set(profile.name, forKey: "locationName")
+                        UserDefaults.standard.set("\(profile.center.latitude),\(profile.center.longitude)", forKey: "locationNameFor")
+                        save(FlightSettings(center: profile.center, radius: profile.radius))
+                    }
                     Button(role: .destructive) { prefs.profiles.removeAll { $0.id == profile.id } } label: { Image(systemName: "trash") }
                         .accessibilityLabel(L("Sil"))
                 }

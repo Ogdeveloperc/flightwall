@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Location and radius controls shown inside the menu-bar popover.
+/// Location and radius controls shown in the setup wizard and the settings window.
 struct LocationSection: View {
     let current: FlightSettings?
     let save: (FlightSettings) -> Void
@@ -11,64 +11,66 @@ struct LocationSection: View {
     @State private var radius = 25
     @State private var location = LocationRequest()
     @State private var places = PlaceSearch()
+    @FocusState private var coordinateFocus: Bool
+    @AppStorage("locationName") private var locationName = ""
+    @AppStorage("locationNameFor") private var locationNameFor = ""
+
+    private func key(_ c: Coordinates) -> String { "\(c.latitude),\(c.longitude)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(L("Yer ara (şehir, adres, havalimanı)"), text: $places.query)
-                    .glassField()
-                    .onSubmit(places.search)
+                    .textFieldStyle(.plain)
                     .accessibilityLabel(L("Yer ara"))
-                Button(L("Ara"), systemImage: "magnifyingglass", action: places.search)
-                    .disabled(places.query.trimmingCharacters(in: .whitespaces).isEmpty || places.isSearching)
+                if places.isSearching { ProgressView().controlSize(.mini) }
             }
-            if places.isSearching { ProgressView().controlSize(.small) }
+            .glassField()
+            .onChange(of: places.query) { _, _ in places.searchSoon() }
+
             ForEach(places.results) { place in
                 HStack {
-                Button {
-                    latitude = place.coordinates.latitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
-                    longitude = place.coordinates.longitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
-                    places.clear()
-                    places.query = ""
-                    apply()
-                } label: {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(place.name).lineLimit(1)
-                        if !place.detail.isEmpty {
-                            Text(place.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Button {
+                        choose(place)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(place.name).lineLimit(1)
+                            if !place.detail.isEmpty {
+                                Text(place.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if let addProfile {
-                    Button(L("Profil olarak kaydet"), systemImage: "bookmark") { addProfile(place.name, place.coordinates) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help(L("Profil olarak kaydet"))
-                }
+                    .buttonStyle(.plain)
+                    if let addProfile {
+                        Button { addProfile(place.name, place.coordinates) } label: { Image(systemName: "bookmark") }
+                            .buttonStyle(.borderless)
+                            .help(L("Profil olarak kaydet"))
+                            .accessibilityLabel(L("Profil olarak kaydet"))
+                    }
                 }
             }
             if let message = places.message {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
+            if !locationName.isEmpty, let current, key(current.center) == locationNameFor {
+                Label(L("Seçili yer: %@", locationName), systemImage: "mappin.circle.fill")
+                    .font(.callout)
+            }
+
             HStack(spacing: 6) {
-                TextField(L("Enlem"), text: $latitude).glassField()
+                TextField(L("Enlem"), text: $latitude).glassField().focused($coordinateFocus)
                     .accessibilityHint(L("−90 ile 90 arasında"))
-                TextField(L("Boylam"), text: $longitude).glassField()
+                TextField(L("Boylam"), text: $longitude).glassField().focused($coordinateFocus)
                     .accessibilityHint(L("−180 ile 180 arasında"))
             }
-            .onSubmit(apply)
+            .onSubmit { applyTyped() }
+            .onChange(of: coordinateFocus) { _, focused in if !focused { applyTyped() } }
             Stepper(L("Yarıçap: %d NM", radius), value: $radius, in: FlightSettings.radii, step: 5)
-            HStack {
-                Button(L("Konumumu Al"), systemImage: "location", action: location.request)
-                    .disabled(location.isFinding)
-                Spacer()
-                Button(L("Uygula"), action: apply)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(draft == nil || draft == current)
-            }
+            Button(L("Konumumu Al"), systemImage: "location", action: location.request)
+                .disabled(location.isFinding)
             if location.isFinding {
                 ProgressView(L("Konum alınıyor…")).controlSize(.small)
             }
@@ -76,19 +78,32 @@ struct LocationSection: View {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
         }
-        .controlSize(.small)
         .onAppear(perform: load)
         .onChange(of: current) { _, _ in load() }
         .onChange(of: radius) { _, _ in
             // A radius change applies at once when the location is already valid.
-            if current != nil { apply() }
+            if current != nil { applyTyped(keepName: true) }
         }
         .onChange(of: location.coordinates) { _, coordinate in
             guard let coordinate else { return }
-            latitude = coordinate.latitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
-            longitude = coordinate.longitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
+            locationName = ""
+            set(coordinate)
             apply()
         }
+    }
+
+    private func choose(_ place: PlaceSearch.Place) {
+        locationName = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
+        locationNameFor = key(place.coordinates)
+        set(place.coordinates)
+        places.clear()
+        places.query = ""
+        save(FlightSettings(center: place.coordinates, radius: radius))
+    }
+
+    private func set(_ coordinate: Coordinates) {
+        latitude = coordinate.latitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
+        longitude = coordinate.longitude.formatted(.number.grouping(.never).precision(.fractionLength(5)))
     }
 
     private func load() {
@@ -96,6 +111,12 @@ struct LocationSection: View {
         latitude = String(current.center.latitude)
         longitude = String(current.center.longitude)
         radius = current.radius
+    }
+
+    /// Applies hand-typed coordinates; a changed position drops the remembered place name.
+    private func applyTyped(keepName: Bool = false) {
+        guard let draft, draft != current else { return }
+        save(draft)
     }
 
     private func apply() {
@@ -111,4 +132,30 @@ struct LocationSection: View {
     private func decimal(_ text: String) -> Double? {
         Double(text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "."))
     }
+}
+
+/// One button look for every setup and settings control: same height, same corners, one accent for the main action.
+struct GlassButtonStyle: ButtonStyle {
+    var prominent = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body)
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 30)
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(prominent ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.1)))
+            )
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(prominent ? 0 : 0.2)))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+    }
+}
+
+extension ButtonStyle where Self == GlassButtonStyle {
+    static var glass: GlassButtonStyle { GlassButtonStyle() }
+    static var glassProminent: GlassButtonStyle { GlassButtonStyle(prominent: true) }
 }

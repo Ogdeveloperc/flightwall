@@ -79,6 +79,9 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             self?.applyHotkeys()
             self?.syncControls()
         }
+        // An upgrade from a version without the wizard (location set, wizard never started) skips it.
+        // A wizard that was started but not finished comes back until "Bitir" is pressed.
+        if defaults.data(forKey: "flightSettings") != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
         applyHotkeys()
         if let data = defaults.data(forKey: "flightSettings"),
            let saved = try? JSONDecoder().decode(FlightSettings.self, from: data), saved.isValid {
@@ -136,17 +139,15 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         RunLoop.main.add(timer, forMode: .common)
         tickNow()
         NSApp.setActivationPolicy(.accessory)
-        refreshNotifications()
-        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshNotifications() }
-        }
-        // An upgrade from a version without the wizard (location set, wizard never started) skips it.
-        // A wizard that was started but not finished comes back until "Bitir" is pressed.
-        if settings != nil, !defaults.bool(forKey: "wizardPending") { defaults.set(true, forKey: "onboarded") }
         if !defaults.bool(forKey: "onboarded") {
             defaults.set(true, forKey: "wizardPending")
             DispatchQueue.main.async { [weak self] in self?.showSettings(wizard: true) }
         }
+        refreshNotifications()
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshNotifications() }
+        }
+
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -210,6 +211,8 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         finishWizard: { [weak self] in
             self?.defaults.set(true, forKey: "onboarded")
             self?.defaults.set(false, forKey: "wizardPending")
+            self?.applyHotkeys()
+            self?.refresh()
             if self?.emergencyAlerts == true { self?.requestNotifications() }
             self?.settingsWindow?.close()
         },
@@ -234,8 +237,8 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         }
         settingsWindow?.close()
         let host: NSHostingController<AnyView> = NSHostingController(rootView: wizard
-            ? AnyView(WizardView(state: controls, actions: actions).windowBackdrop())
-            : AnyView(SettingsView(state: controls, actions: actions, prefs: prefs).windowBackdrop()))
+            ? AnyView(WizardView(state: controls, actions: actions).buttonStyle(.glass).windowBackdrop())
+            : AnyView(SettingsView(state: controls, actions: actions, prefs: prefs).buttonStyle(.glass).windowBackdrop()))
         let window = NSWindow(contentViewController: host)
         window.title = wizard ? L("Flightwall — Kurulum") : L("Flightwall — Ayarlar")
         window.styleMask = [.titled, .closable, .fullSizeContentView]
@@ -334,7 +337,11 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
         notifier.post(title: "Flightwall", body: text, id: "summary|\(today)")
     }
 
+    /// False until the setup guide is finished: nothing runs in the background before that.
+    private var isSetUp: Bool { defaults.bool(forKey: "onboarded") }
+
     private func applyHotkeys() {
+        guard isSetUp else { return }
         Hotkeys.set(id: 1, keyCode: kVK_ANSI_F, modifiers: prefs.hotkeyLayer.modifiers) { [weak self] in
             guard let self else { return }
             setOverlayEnabled(!enabled)
@@ -660,6 +667,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             if controlPanel.isShown { syncControls() }
         }
         refreshPowerState()
+        guard isSetUp else { return }
         guard enabled, !screenSleeping else { return }
         overlay.releaseIfMouseUp()
         let now = Date.now
@@ -798,6 +806,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     }
 
     private func render(at now: Date) {
+        guard isSetUp else { overlay.clear(); return }
         guard enabled, !screenSleeping else { return }
         overlay.photoFor = { [weak self] hex in self?.photo(for: hex) }
         overlay.radarOpacity = radarOpacity

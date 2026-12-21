@@ -192,6 +192,7 @@ private let english: [String: String] = [
     "macOS bildirimlere izin vermedi. Acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.": "macOS has not allowed notifications. No emergency, watchlist, daily summary or new-type alerts will arrive.",
     "Bildirim ayarlarını aç": "Open notification settings",
     "Bildirimler: macOS izin vermedi; acil durum, izleme listesi, günlük özet ve yeni tip bildirimleri gelmez.": "Notifications: macOS has not allowed them; no emergency, watchlist, daily summary or new-type alerts.",
+    "Seçili yer: %@": "Selected place: %@",
     "Kalkış": "Departure",
     "Tırmanış": "Climb",
     "Seyir": "Cruise",

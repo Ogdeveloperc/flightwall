@@ -202,13 +202,16 @@ struct WizardView: View {
                 Spacer()
                 if step > 0 && step < lastStep {
                     Button(L("Geri")) { step -= 1 }
+                        .buttonStyle(.glass)
                 }
                 if step < lastStep {
                     Button(step == 0 ? L("Başla") : L("Devam"), action: { step += 1 })
+                        .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(step == 1 && state.snapshot.settings == nil)
                 } else {
                     Button(L("Bitir"), action: actions.finishWizard)
+                        .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -370,7 +373,6 @@ struct NotificationsDeniedNote: View {
             Button(L("Bildirim ayarlarını aç")) {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
             }
-            .controlSize(.small)
         }
     }
 }
@@ -410,7 +412,6 @@ struct RightClickPermission: View {
                         Button(L("İzin ver…")) {
                             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
                         }
-                        .controlSize(.small)
                     }
                 }
                 Text(L("Bir uçağın üstüne sağ tıklayınca normal masaüstü menüsünün açılması için macOS Erişilebilirlik izni gerekir. Başka bir şey için kullanılmaz. Vermezsen sağ tık iki kez gerekir."))
