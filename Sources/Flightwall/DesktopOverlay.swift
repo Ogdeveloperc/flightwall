@@ -129,7 +129,7 @@ final class DesktopOverlay {
         let rendered = visible.map { id, track in
             let offset = track.position(at: now)
             let flight = track.observation
-            let route = routes.route(for: flight.callsign, at: now)
+            let route = routes.route(for: flight, center: cardCenter, at: now)
             let airline = AirlineLogoCatalog.identity(airline: route?.airline, callsign: flight.callsign)
             let mark = AirlineLogoCatalog.mark(for: airline)
             let tail = AirlineLogoCatalog.tail(for: airline)

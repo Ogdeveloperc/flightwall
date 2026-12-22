@@ -26,6 +26,17 @@ struct Coordinates: Codable, Equatable, Sendable {
     }
 }
 
+extension Coordinates {
+    /// The point `offset` NM east and north of this one; accurate enough within the app's 250 NM radius.
+    func moved(by offset: FlightOffset) -> Coordinates {
+        let latitude = self.latitude + offset.north / 60
+        let scale = max(0.01, cos(latitude * .pi / 180))
+        var longitude = self.longitude + offset.east / (60 * scale)
+        if longitude > 180 { longitude -= 360 } else if longitude < -180 { longitude += 360 }
+        return Coordinates(latitude: min(90, max(-90, latitude)), longitude: longitude)
+    }
+}
+
 struct FlightOffset: Equatable, Sendable {
     let east: Double
     let north: Double

@@ -693,7 +693,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
             .prefix(5)
             .map { track, distance in
                 let flight = track.observation
-                let route = routes.route(for: flight.callsign, at: now)
+                let route = routes.route(for: flight, center: settings?.center, at: now)
                 var parts: [String] = []
                 if let type = flight.aircraftType { parts.append(type) }
                 if let altitude = flight.altitude {
@@ -755,7 +755,7 @@ final class FlightwallController: NSObject, NSApplicationDelegate, NSPopoverDele
     private func copyCard(_ id: String) {
         guard let track = tracks[id] else { return }
         let flight = track.observation
-        let route = routes.route(for: flight.callsign, at: .now)
+        let route = routes.route(for: flight, center: settings?.center, at: .now)
         let airline = AirlineLogoCatalog.identity(airline: route?.airline, callsign: flight.callsign)
         let view = FlightDetailsView(
             flight: flight, route: route, airline: airline, distance: (track.position(at: .now).distance * 10).rounded() / 10,

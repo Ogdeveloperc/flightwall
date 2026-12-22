@@ -45,6 +45,17 @@ final class RouteLookup {
         let origin: Airport
         let destination: Airport
 
+        /// False when the aircraft is far off the way between the two airports. Real flights follow airways
+        /// and detours, so the allowance is generous: going through the aircraft's position may add 300 NM,
+        /// or a quarter of the direct distance on longer routes, up to 800 NM. Even a track 400 NM to the
+        /// side of a 4,000 NM route adds well under 100 NM, so real flights stay inside it.
+        func fits(position: Coordinates) -> Bool {
+            guard let from = origin.coordinates, let to = destination.coordinates else { return true }
+            let direct = to.offset(from: from).distance
+            let detour = position.offset(from: from).distance + to.offset(from: position).distance - direct
+            return detour <= max(300, min(direct * 0.25, 800))
+        }
+
         var label: String? {
             guard let departure = origin.code, let arrival = destination.code else { return nil }
             return "\(departure) → \(arrival)"
@@ -81,6 +92,14 @@ final class RouteLookup {
         guard now.timeIntervalSince(savedAt) > 20 else { return }
         savedAt = now
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: cacheKey) }
+    }
+
+    /// The route only when it fits where the aircraft is. ADSBdb keeps callsign tables that go stale
+    /// (Transavia, Turkish and others reuse lettered callsigns), so "Orly → Vienna" can turn up over İzmir.
+    func route(for flight: AircraftObservation, center: Coordinates?, at now: Date) -> Route? {
+        guard let route = route(for: flight.callsign, at: now) else { return nil }
+        guard let center else { return route }
+        return route.fits(position: center.moved(by: flight.position)) ? route : nil
     }
 
     func route(for callsign: String?, at now: Date) -> Route? {

@@ -1,42 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleExecutable</key>
-    <string>Flightwall</string>
-    <key>CFBundleIconFile</key>
-    <string>Flightwall</string>
-    <key>CFBundleIdentifier</key>
-    <string>app.flightwall.Flightwall</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>Flightwall</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.2.0</string>
-    <key>CFBundleVersion</key>
-    <string>2</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
-    <key>CFBundleLocalizations</key>
-    <array><string>en</string><string>tr</string></array>
-    <key>NSLocationUsageDescription</key>
-    <string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
-    <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
-    <key>SUFeedURL</key>
-    <string>https://github.com/Ogdeveloperc/flightwall/releases/latest/download/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>HSf7plIROpsBkcQmNDPaSfEGh5R5Td673gJ2WqnDESI=</string>
-    <key>SUEnableAutomaticChecks</key>
-    <true/>
-    <key>SUScheduledCheckInterval</key>
-    <integer>86400</integer>
-    <key>NSHighResolutionCapable</key>
-    <true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>Flightwall</string>
+	<key>CFBundleIconFile</key>
+	<string>Flightwall</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.flightwall.Flightwall</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>tr</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Flightwall</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.1</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Flightwall uses your location to find nearby aircraft: once when you press Get my location, or continuously if you turn on Live location. The location and radius are sent to the ADS-B data source you choose (adsb.fi or adsb.lol).</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/Ogdeveloperc/flightwall/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>HSf7plIROpsBkcQmNDPaSfEGh5R5Td673gJ2WqnDESI=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>
